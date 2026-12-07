@@ -15,7 +15,20 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Ensure Android SDK 35
+        shell: bash
+        run: |
+          bolt_sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$bolt_sdk" >> "$GITHUB_ENV"
+          if [[ -f "$bolt_sdk/platforms/android-35/android.jar" && -x "$bolt_sdk/build-tools/35.0.0/aapt2" ]]; then
+            exit 0
+          fi
+          bolt_sdkmanager="$bolt_sdk/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$bolt_sdkmanager" ]]; then bolt_sdkmanager="$(command -v sdkmanager)"; fi
+          set +o pipefail
+          yes | "$bolt_sdkmanager" --sdk_root="$bolt_sdk" --licenses
+          set -o pipefail
+          "$bolt_sdkmanager" --sdk_root="$bolt_sdk" 'platforms;android-35' 'build-tools;35.0.0'
       - run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
       - run: cp app/build/outputs/apk/debug/app-debug.apk BoltGroupDesigner-V1.0.0.apk
       - uses: actions/upload-artifact@v4
