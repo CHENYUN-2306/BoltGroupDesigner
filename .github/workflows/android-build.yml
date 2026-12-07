@@ -60,7 +60,7 @@ jobs:
           script: ./gradlew :app:connectedDebugAndroidTest
   release:
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'feat: upgrade to v1.3.0 preload stiffness and engineering strength checks')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'upgrade to v1.3.0 preload stiffness and engineering strength checks')
     runs-on: ubuntu-latest
     permissions:
       contents: write
