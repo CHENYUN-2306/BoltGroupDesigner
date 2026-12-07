@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.chenyun.boltgroupdesigner.data.standards.*
 
-class LibraryStore(context: Context): SQLiteOpenHelper(context.applicationContext,"engineering_library.db",1,null) {
+class LibraryStore(context: Context): SQLiteOpenHelper(context.applicationContext,"engineering_library.db",null,1) {
     override fun onConfigure(db:SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true) }
     override fun onCreate(db:SQLiteDatabase) {
         db.execSQL("CREATE TABLE source(url TEXT PRIMARY KEY NOT NULL)")

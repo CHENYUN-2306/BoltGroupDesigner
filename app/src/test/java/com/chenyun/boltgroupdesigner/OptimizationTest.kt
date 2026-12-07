@@ -9,7 +9,7 @@ import kotlin.coroutines.*
 
 class OptimizationTest {
     private val product=EngineeringLibrary.bolts.first()
-    private val manufacturing=Manufacturing(2,5.0,7850.0,.004,7850.0,5.0,16.0,2.0,5.0,
+    private val manufacturing=Manufacturing(2,5.0,7850.0,.004,16.0,2.0,5.0,
         1.0,5.0,.4,.5,.7,"test same-section effective area")
     private val requirements=Requirements(180.0,180.0,20.0,15.0,2.0,null,null,5.0)
     private fun load(name:String,f:Double,factor:Double=1.0)=LoadCase(name,SpatialLoad(Vector3(f,0.0,100.0),Vector3.Zero),factor)
@@ -40,7 +40,7 @@ class OptimizationTest {
         assertTrue(result.feasible)
         val hole=10.0
         val plateMass=((30+30)*(40+30)-4*Math.PI*hole*hole/4)*10*7850e-9
-        val boltMass=4*((Math.PI*8*8/4*50+kotlin.math.sqrt(3.0)/2*16*16*5)*7850e-9+.004)
+        val boltMass=4*(.02123+.004)
         assertEquals(boltMass+plateMass,result.metrics.getValue(Objective.Mass),1e-12)
         assertEquals(4*(1+.5+.4*2)+plateMass*5,result.metrics.getValue(Objective.Cost),1e-12)
         assertEquals("B",result.cases.maxBy{it.utilization}.name)

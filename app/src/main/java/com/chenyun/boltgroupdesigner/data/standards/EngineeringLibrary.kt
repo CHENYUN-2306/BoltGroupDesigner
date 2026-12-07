@@ -9,13 +9,13 @@ data class CatalogEntry(val id: String, val kind: CatalogKind, val name: String,
     val year: Int? = null, val verifiedOn: String? = null, val revisionStatus: String = "待复核")
 
 data class SupplierBolt(val sku: String, val diameter: Int, val length: Int, val grade: String,
-    val standard: String, val slug: String) {
+    val standard: String, val headHeight: Double, val headAcrossFlats: Double, val massGrams: Double, val slug: String) {
     val thread get() = MetricBolts.sizes.first { it.diameter == diameter }
     val name get() = "M$diameter × $length · $grade"
     val proof get() = requireNotNull(BoltAllowablePreset.proof(grade,diameter))
     val source get() = "https://www.fabory.com/en_NL/$slug/p/$sku"
     val entry get() = CatalogEntry(sku,CatalogKind.Bolt,name,grade,standard,
-        "全螺纹六角头 · 粗牙 ${thread.pitch} mm · 名义应力面积（公式估算）${"%.2f".format(java.util.Locale.ROOT,thread.tensileArea)} mm²。头部、螺母、垫圈、安装孔及价格按项目复核。",
+        "全螺纹六角头 · 粗牙 ${thread.pitch} mm · 名义应力面积（公式估算）${"%.2f".format(java.util.Locale.ROOT,thread.tensileArea)} mm²。供应商给定头高 $headHeight mm、对边 $headAcrossFlats mm、单件质量 $massGrams g。螺母、垫圈、安装孔及价格按项目复核。",
         source,"供应商组合已核验",verifiedOn=EngineeringLibrary.reviewDate,revisionStatus="供应商目录版本未注明")
 }
 
@@ -24,13 +24,13 @@ object EngineeringLibrary {
     const val version = "2026-12-07.1"
     private const val isoDin = "ISO 4017 / DIN 933"
     val bolts = listOf(
-        SupplierBolt("01210080050",8,50,"8.8",isoDin,"hexagon-head-screw-iso-4017-din-933-steel-zinc-plated-8-8-m8x50"),
-        SupplierBolt("01210100031",10,30,"8.8",isoDin,"hexagon-head-screw-iso-4017-din-933-steel-zinc-plated-8-8-m10x30"),
-        SupplierBolt("01410100040",10,40,"8.8","DIN 933","hexagon-head-screw-iso-metric-thread-din-933-steel-hot-dip-galvanized-8-8-m10x40"),
-        SupplierBolt("01410120040",12,40,"8.8","DIN 933","hexagon-head-screw-iso-metric-thread-din-933-steel-hot-dip-galvanized-8-8-m12x40"),
-        SupplierBolt("01210160040",16,40,"8.8",isoDin,"hexagon-head-screw-iso-4017-din-933-steel-zinc-plated-8-8-m16x40"),
-        SupplierBolt("01410160050",16,50,"8.8","DIN 933","hexagon-head-screw-iso-metric-thread-din-933-steel-hot-dip-galvanized-8-8-m16x50"),
-        SupplierBolt("01230200060",20,60,"8.8","ISO 4017","hexagon-head-screw-iso-4017-steel-zinc-plated-yellow-passivated-8-8-m20x60"),
+        SupplierBolt("01210080050",8,50,"8.8",isoDin,5.3,13.0,21.23,"hexagon-head-screw-iso-4017-din-933-steel-zinc-plated-8-8-m8x50"),
+        SupplierBolt("01210100031",10,30,"8.8",isoDin,6.4,16.0,26.2,"hexagon-head-screw-iso-4017-din-933-steel-zinc-plated-8-8-m10x30"),
+        SupplierBolt("01410100040",10,40,"8.8","DIN 933",6.4,17.0,30.5,"hexagon-head-screw-iso-metric-thread-din-933-steel-hot-dip-galvanized-8-8-m10x40"),
+        SupplierBolt("01410120040",12,40,"8.8","DIN 933",7.5,19.0,45.25,"hexagon-head-screw-iso-metric-thread-din-933-steel-hot-dip-galvanized-8-8-m12x40"),
+        SupplierBolt("01210160040",16,40,"8.8",isoDin,10.0,24.0,87.92,"hexagon-head-screw-iso-4017-din-933-steel-zinc-plated-8-8-m16x40"),
+        SupplierBolt("01410160050",16,50,"8.8","DIN 933",10.0,24.0,99.42,"hexagon-head-screw-iso-metric-thread-din-933-steel-hot-dip-galvanized-8-8-m16x50"),
+        SupplierBolt("01230200060",20,60,"8.8","ISO 4017",12.5,30.0,196.0,"hexagon-head-screw-iso-4017-steel-zinc-plated-yellow-passivated-8-8-m20x60"),
     )
     private fun pending(code:String,title:String,url:String)=CatalogEntry("std:$code",CatalogKind.Standard,
         "$code · $title",standard=code,detail="目录与项目适用性待复核，未实现此标准的条款校核。",source=url)

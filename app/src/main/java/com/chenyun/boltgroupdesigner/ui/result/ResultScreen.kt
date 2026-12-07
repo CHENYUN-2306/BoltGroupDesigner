@@ -28,7 +28,7 @@ import com.chenyun.boltgroupdesigner.ui.design.DesignViewModel
 import com.chenyun.boltgroupdesigner.ui.design.LoadTrace
 
 @Composable
-fun ResultScreen(vm: DesignViewModel, edit: () -> Unit) {
+fun ResultScreen(vm: DesignViewModel, openScene: () -> Unit, edit: () -> Unit) {
     val result = vm.result
     val draft = vm.draft
     val engineering = vm.jointResult
@@ -36,7 +36,10 @@ fun ResultScreen(vm: DesignViewModel, edit: () -> Unit) {
 
     if (result == null) {
         Page {
-            Heading("结果", draft.name)
+            Row {
+                Box(Modifier.weight(1f)){Heading("结果", draft.name)}
+                TextButton(openScene,Modifier.heightIn(min=48.dp)){Text("三维")}
+            }
             Panel {
                 val problem = vm.failure
                 Text(when {
@@ -52,7 +55,11 @@ fun ResultScreen(vm: DesignViewModel, edit: () -> Unit) {
         return
     }
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { Heading(draft.name) }
+        Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),
+            verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)){Heading(draft.name)}
+            TextButton(openScene,Modifier.heightIn(min=48.dp)){Text("三维")}
+        }
         val tabs = listOf("综合概览", "失效模式", "受力图形", "螺栓明细", "计算过程")
         Row(Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {

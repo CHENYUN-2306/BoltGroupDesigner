@@ -23,8 +23,7 @@ internal enum class Parameter(val label:String,val initial:String="") {
     Ring("圆周直径 mm 候选","60,90"), Thickness("单层板厚 mm 候选","5,8"),
     MinDia("最小直径 mm","8"), MaxDia("最大直径 mm","20"),
     Layers("板层数","2"), Material("板材料与状态"), PlateDensity("板密度 kg/m³"),
-    BoltDensity("螺栓密度 kg/m³"), Extra("每栓螺母垫圈质量 kg"),
-    Head("头部高度 mm"), Envelope("头部／螺母／工具最大包络直径 mm"),
+    Extra("每栓螺母垫圈质量 kg"), Envelope("头部／螺母／工具最大包络直径 mm"),
     Hole("孔径增量 mm"), Engagement("最小附加啮合长度 mm"),
     Area("同一截面有效面积 / 近似 As"), Source("有效抗拉及抗剪面积依据"),
     Purchase("单套采购成本 元"), PlateCost("板材单价 元/kg"),
@@ -158,7 +157,7 @@ internal class OptimizationViewModel(app:Application):AndroidViewModel(app) {
         val thickness=samples(Parameter.Thickness)
         val engagement=number(Parameter.Engagement)
         val manufacturing=Manufacturing(count(Parameter.Layers),thickness.first(),number(Parameter.PlateDensity),
-            number(Parameter.Extra),number(Parameter.BoltDensity),number(Parameter.Head),number(Parameter.Envelope),number(Parameter.Hole),
+            number(Parameter.Extra),number(Parameter.Envelope),number(Parameter.Hole),
             engagement,number(Parameter.Purchase),number(Parameter.PlateCost),number(Parameter.Process),number(Parameter.Assembly),
             number(Parameter.Area),raw(Parameter.Source).trim())
         val minCount=count(Parameter.MinCount)

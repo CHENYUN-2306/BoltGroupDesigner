@@ -82,18 +82,8 @@ fun BoltNavigation(vm: DesignViewModel) {
                 }, { nav.navigate("reference") }, { nav.navigate("history") }, { show(Menu.Settings) },
                     { vm.calculate { show(Menu.Result) } })
             }
-            composable(Menu.Design.name) {
-                Column {
-                    TextButton({ nav.navigate("scene") },Modifier.heightIn(min=48.dp)){Text("三维")}
-                    Box(Modifier.weight(1f)){DesignScreen(vm) { show(Menu.Result) }}
-                }
-            }
-            composable(Menu.Result.name) {
-                Column {
-                    TextButton({ nav.navigate("scene") },Modifier.heightIn(min=48.dp)){Text("三维")}
-                    Box(Modifier.weight(1f)){ResultScreen(vm) { show(Menu.Design) }}
-                }
-            }
+            composable(Menu.Design.name) { DesignScreen(vm,{nav.navigate("scene")}) { show(Menu.Result) } }
+            composable(Menu.Result.name) { ResultScreen(vm,{nav.navigate("scene")}) { show(Menu.Design) } }
             composable("scene") { SceneScreen(vm) { vm.resultTab=3; show(Menu.Result) } }
             composable(Menu.Optimization.name) {
                 val optimizer: OptimizationViewModel = viewModel()

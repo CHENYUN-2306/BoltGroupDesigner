@@ -120,7 +120,7 @@ private fun ManufacturingInputs(vm:OptimizationViewModel) {
                 val choices=listOf("自定义") + materials
                 Choice("板材料目录",choices,choices.indexOf(vm.raw(Parameter.Material)).coerceAtLeast(0),
                     {vm.values[Parameter.Material]=if(it==0)"" else choices[it]})
-                Inputs(vm,listOf(Parameter.Material,Parameter.PlateDensity,Parameter.Layers,Parameter.BoltDensity,Parameter.Extra,Parameter.Head))
+                Inputs(vm,listOf(Parameter.Material,Parameter.PlateDensity,Parameter.Layers,Parameter.Extra))
             }
             1 -> Inputs(vm,listOf(Parameter.Envelope,Parameter.Hole,Parameter.Engagement,Parameter.Area,Parameter.Source))
             else -> Inputs(vm,listOf(Parameter.Purchase,Parameter.PlateCost,Parameter.Process,Parameter.Assembly))
@@ -236,7 +236,7 @@ private fun Results(vm:OptimizationViewModel,design:DesignViewModel,openDesign:(
             CandidateScene(selected,task,draft)
             selected.metrics.forEach{(o,v)->KeyValue(o.label,number(v)+" "+o.unit)}
             KeyValue("板厚／层数",number(selected.design.plateThickness)+" mm / "+task.manufacturing.layers)
-            KeyValue("安装宽／高",selected.checks.take(2).joinToString(" / "){number(it.actual?:0.0)}+" mm")
+            KeyValue("安装宽／高",selected.checks.take(2).map{number(it.actual?:0.0)}.joinToString(" / ")+" mm")
             selected.cases.sortedByDescending{it.utilization}.forEach {
                 KeyValue(it.name,"#"+it.critical+" · "+number(it.peakStress)+" MPa · "+number(it.utilization*100)+"%")
             }
@@ -312,7 +312,7 @@ private fun applyCandidate(d:DesignInput,e:Evaluation,task:SelectionTask,materia
     val m=task.manufacturing
     val bolt=c.bolt
     val area=(bolt.thread.tensileArea*m.areaFactor).toString()
-    val edge=maxOf(task.requirements.minEdge,m.envelopeDiameter/2,(bolt.diameter+m.holeClearance)/2)
+    val edge=maxOf(task.requirements.minEdge,m.envelopeDiameter/2,bolt.headAcrossFlats/kotlin.math.sqrt(3.0),(bolt.diameter+m.holeClearance)/2)
     fun mm(v:Double)=(v/d.lengthUnit.factor).toString()
     val worst=e.cases.maxBy{it.utilization}.name
     val load=task.cases.first{it.name==worst}.factored()
@@ -351,7 +351,7 @@ private fun CandidateScene(selected:Evaluation,task:SelectionTask,draft:DesignIn
     val mesh=remember(c,draft){
         val geo=geometry(draft)
         MeshBuilder.build(c.positions,Point(c.positions.map{it.x}.average(),c.positions.map{it.y}.average()),geo.edge,
-            JointInputReader(draft).assembly(dimensions))
+            JointInputReader(draft).assembly(dimensions),c.bolt.headHeight,c.bolt.headAcrossFlats)
     }
     var camera by remember(mesh){mutableStateOf(Camera())}
     var bolt by remember(mesh){mutableIntStateOf(-1)}

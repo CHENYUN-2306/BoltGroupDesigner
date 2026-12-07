@@ -17,7 +17,7 @@ data class LoadCase(val name:String,val load:SpatialLoad,val factor:Double=1.0,v
     }
 }
 data class Manufacturing(val layers:Int,val plateThickness:Double,val plateDensity:Double,val fastenerExtraKg:Double,
-    val boltDensity:Double,val headHeight:Double,val envelopeDiameter:Double,val holeClearance:Double,
+    val envelopeDiameter:Double,val holeClearance:Double,
     val engagement:Double,val unitCost:Double,val plateCostPerKg:Double,val perHoleCost:Double,val assemblyCost:Double,
     val areaFactor:Double,val areaSource:String)
 data class Requirements(val maxWidth:Double,val maxHeight:Double,val minPitch:Double,val minEdge:Double,
@@ -36,7 +36,7 @@ data class SelectionTask(val cases:List<LoadCase>,val requirements:Requirements,
         val m=manufacturing
         require(cases.isNotEmpty() && cases.size<=20 && cases.all{it.name.isNotBlank()&&it.factor.isFinite()&&it.factor>0})
         require(listOf(r.maxWidth,r.maxHeight,r.minPitch,r.minEdge,r.minMargin,r.engagement,m.plateThickness,m.plateDensity,
-            m.boltDensity,m.headHeight,m.envelopeDiameter,m.areaFactor).all{it.isFinite()&&it>0})
+            m.envelopeDiameter,m.areaFactor).all{it.isFinite()&&it>0})
         require(listOfNotNull(r.maxMass,r.maxCost).all{it.isFinite()&&it>0})
         require(listOf(m.fastenerExtraKg,m.holeClearance,m.engagement,m.unitCost,m.plateCostPerKg,m.perHoleCost,m.assemblyCost).all{it.isFinite()&&it>=0})
         require(m.layers in 1..12 && r.minMargin>1 && m.areaFactor<=1 && m.areaSource.isNotBlank())
@@ -59,11 +59,12 @@ object CandidateEngineering {
             val error=if(!value.isFinite())1e6 else max(0.0,(value-limit)/max(abs(limit),1e-9)-1e-10)
             checks+=Check(name,value,limit,error,unit,basis)
         }
-        val edge=maxOf(r.minEdge,m.envelopeDiameter/2,(bolt.diameter+m.holeClearance)/2)
+        val envelope=max(m.envelopeDiameter,bolt.headAcrossFlats*2/sqrt(3.0))
+        val edge=maxOf(r.minEdge,envelope/2,(bolt.diameter+m.holeClearance)/2)
         val width=p.maxOf{it.x}-p.minOf{it.x}+2*edge
         val height=p.maxOf{it.y}-p.minOf{it.y}+2*edge
         val hole=bolt.diameter+m.holeClearance
-        val pitch=maxOf(hole,m.envelopeDiameter,r.minPitch)
+        val pitch=maxOf(hole,envelope,r.minPitch)
         upper("安装宽度",width,r.maxWidth,"mm")
         upper("安装高度",height,r.maxHeight,"mm")
         if(p.size>1) {
@@ -74,8 +75,7 @@ object CandidateEngineering {
         upper("叠层和啮合长度",grip+max(r.engagement,m.engagement),bolt.length.toDouble(),"mm","按用户提供的最小有效啮合及附加长度")
         val plateArea=width*height-p.size*PI*hole.pow(2)/4
         requireCondition("孔洞扣减后的板面积",plateArea.isFinite()&&plateArea>0,"圆孔面积扣减；各层使用相同布置")
-        val boltVolume = PI*bolt.diameter.toDouble().pow(2)/4*bolt.length+sqrt(3.0)/2*m.envelopeDiameter.pow(2)*m.headHeight
-        val fastenerMass=p.size*(boltVolume*m.boltDensity*1e-9+m.fastenerExtraKg)
+        val fastenerMass=p.size*(bolt.massGrams/1000+m.fastenerExtraKg)
         val plateMass=plateArea.coerceAtLeast(0.0)*grip*m.plateDensity*1e-9
         val total=fastenerMass+plateMass
         val cost=p.size*(m.unitCost+m.assemblyCost+m.perHoleCost*m.layers)+plateMass*m.plateCostPerKg

@@ -19,7 +19,7 @@ import com.chenyun.boltgroupdesigner.ui.components.*
 private val titles = listOf("连接形式", "螺栓组布置", "螺栓及材料", "连接板及装配", "预紧力及刚度", "空间载荷", "计算确认")
 
 @Composable
-fun DesignScreen(vm: DesignViewModel, onResult: () -> Unit) {
+fun DesignScreen(vm: DesignViewModel, openScene: () -> Unit, onResult: () -> Unit) {
     val d = vm.draft
     val step = vm.step
     val geometry = remember(d.layout, d.fields, d.custom, d.lengthUnit) { geometry(d) }
@@ -46,6 +46,7 @@ fun DesignScreen(vm: DesignViewModel, onResult: () -> Unit) {
                         if(step==5) Text("6 / 7  空间载荷",style=MaterialTheme.typography.titleMedium)
                         else Heading(titles[step],"第 ${step+1} / 7 步")
                     }
+                    TextButton(openScene,Modifier.heightIn(min=48.dp)) { Text("三维") }
                     TextButton({ vm.storeDraft(); saved=true },Modifier.heightIn(min=48.dp)) {
                         Text(if(saved)"已保存" else "保存")
                     }

@@ -29,7 +29,7 @@ internal fun Vector3.normalized(): Vector3 {
 }
 
 object MeshBuilder {
-    fun build(points: List<Point>, centroid: Point, edge: Double, assembly: JointAssembly): AssemblyMesh {
+    fun build(points: List<Point>, centroid: Point, edge: Double, assembly: JointAssembly, headHeight: Double? = null, headAcrossFlats: Double? = null): AssemblyMesh {
         val d = assembly.dimensions.diameter
         val r = d / 2
         val centers = points.map { Point(it.x-centroid.x,it.y-centroid.y) }
@@ -39,7 +39,10 @@ object MeshBuilder {
         val minY = (centers.minOfOrNull { it.y } ?: 0.0) - margin
         val maxY = (centers.maxOfOrNull { it.y } ?: 0.0) + margin
         val boardSpan = maxOf(abs(minX),abs(maxX),abs(minY),abs(maxY),d)
-        val fallback = mutableListOf("板轮廓取布置包络与边距；头部外形示意")
+        val fallback = mutableListOf("板轮廓取布置包络与边距")
+        if (headHeight == null || headAcrossFlats == null) fallback += "头部外形示意"
+        val headDepth = headHeight ?: d*.45
+        val headRadius = headAcrossFlats?.div(sqrt(3.0)) ?: d*.89
         val thicknesses = if (assembly.layers.isEmpty()) {
             fallback += "两层板厚示意"
             val half = assembly.grip?.div(2) ?: d*.45
@@ -102,13 +105,13 @@ object MeshBuilder {
             if (small && thicknesses.size <= 6)
                 holesLower.zip(holesUpper).forEach { (lo,hi) -> band(lo,hi,Part.Plate,null,spread,true) }
         }
-        val anchors = centers.map { Vector3(it.x,it.y,washerDepth+d*.45) }
+        val anchors = centers.map { Vector3(it.x,it.y,washerDepth+headDepth) }
         centers.forEachIndexed { i,p ->
             val bolt = i+1
             val top = washerDepth
             val bottom = top-rodLength
             val shankBottom = (top-shank).coerceIn(bottom,top)
-            cylinder(p,top,top+d*.45,d*.89,6,Part.Head,bolt,.66)
+            cylinder(p,top,top+headDepth,headRadius,6,Part.Head,bolt,.66)
             cylinder(p,shankBottom,top,r,sides,Part.Rod,bolt,.66)
             cylinder(p,bottom,shankBottom,r*.90,sides,Part.Rod,bolt,.66)
             if (small) {
