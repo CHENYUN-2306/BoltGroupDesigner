@@ -58,6 +58,11 @@ jobs:
           arch: x86_64
           target: google_apis
           script: ./gradlew :app:connectedDebugAndroidTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: BoltGroupDesigner-v1.4.1-instrumentation
+          path: app/build/outputs/androidTest-results/connected/
   release:
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'compact engineering input and allowable presets')

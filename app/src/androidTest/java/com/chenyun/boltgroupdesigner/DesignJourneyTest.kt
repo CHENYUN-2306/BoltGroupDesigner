@@ -13,9 +13,9 @@ class DesignJourneyTest {
         repeat(5) { compose.onNodeWithText("下一步").performClick() }
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("load-assembly").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("load-assembly").assertIsDisplayed()
-        compose.onNodeWithTag("field-Fz").assertIsDisplayed()
+        assertVisibleWithoutScrolling("field-Fz")
         compose.onNodeWithText("力矩",substring=false).performClick()
-        compose.onNodeWithTag("field-Mz").assertIsDisplayed()
+        assertVisibleWithoutScrolling("field-Mz")
         compose.onNodeWithText("作用力",substring=false).performClick()
         compose.onNodeWithText("下一步").performClick()
         compose.onNodeWithText("开始计算").performClick()
@@ -49,5 +49,10 @@ class DesignJourneyTest {
         compose.onNodeWithTag("plan-view").assertIsDisplayed()
         compose.onNodeWithText("切换三维").performClick()
         compose.onNodeWithTag("solid-view").assertIsDisplayed()
+    }
+
+    private fun assertVisibleWithoutScrolling(tag: String) {
+        try { compose.onNodeWithTag(tag).assertIsDisplayed() }
+        catch (error: AssertionError) { throw AssertionError("Load page viewport: $tag must be visible without scrolling",error) }
     }
 }

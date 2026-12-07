@@ -42,7 +42,10 @@ fun DesignScreen(vm: DesignViewModel, onResult: () -> Unit) {
         key(step) {
             Page(Modifier.weight(1f)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { Heading(titles[step],"第 ${step+1} / 7 步") }
+                    Box(Modifier.weight(1f)) {
+                        if(step==5) Text("6 / 7  空间载荷",style=MaterialTheme.typography.titleMedium)
+                        else Heading(titles[step],"第 ${step+1} / 7 步")
+                    }
                     TextButton({ vm.storeDraft(); saved=true },Modifier.heightIn(min=48.dp)) {
                         Text(if(saved)"已保存" else "保存")
                     }

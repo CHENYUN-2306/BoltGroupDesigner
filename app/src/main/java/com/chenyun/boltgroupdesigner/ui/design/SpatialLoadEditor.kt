@@ -44,7 +44,8 @@ internal fun SpatialLoadEditor(vm: DesignViewModel, geometry: Geometry, input: S
     val transformed=remember(geometry,input){transformed(geometry,input)}
     val selected=all.indexOf(active)
     val keyboard=WindowInsets.ime.getBottom(LocalDensity.current)>0
-    Panel {
+    Surface(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.surface) {
+      Column(Modifier.padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
         CompactTabs(listOf("作用力","力矩","作用点","等效"),tab) { index ->
             tab=index
             active=when(index){0->Field.Fx;1->Field.Mx;else->null}
@@ -57,27 +58,30 @@ internal fun SpatialLoadEditor(vm: DesignViewModel, geometry: Geometry, input: S
                     d.momentUnit.factor,d.momentUnit.label,!d.useReference,
                     highlightedComponent=selected,negativeGuide=active?.let { d[it].trim().startsWith("-") }==true)
                 SceneCanvas(current,Camera(yaw,pitch),style,emptyList(),emptySet(),transformed,0,
-                    Modifier.fillMaxWidth().height(if(keyboard) 92.dp else 150.dp).testTag("load-assembly"),
+                    Modifier.fillMaxWidth().height(if(keyboard) 82.dp else 108.dp).testTag("load-assembly"),
                     onSelect={_,_->},onTransform={ pan,_,multi ->
                         if(!multi){yaw+=pan.x*.011;pitch=(pitch+pan.y*.011).coerceIn(-1.55,1.55)}
                     })
             } else if(geometry.points.isEmpty()||assembly==null) Text("请先设置有效布置和螺栓规格。")
             else LinearProgressIndicator(modifier=Modifier.fillMaxWidth())
             val component=active
-            Text(when {
-                component==null -> "点选输入框高亮其方向"
-                d[component].toDoubleOrNull()==null || d[component].toDoubleOrNull()==0.0 ->
-                    "${component.name} · 方向示意（零值或待输入）"
-                else -> "${component.name} · 按输入正负号显示"
-            } + if(tab==1) " · 右手定则" else " · +Z 为拉向",style=MaterialTheme.typography.labelMedium)
+            val guide = when {
+                component==null -> "选择分量"
+                d[component].toDoubleOrNull()==null || d[component].toDoubleOrNull()==0.0 -> "${component.name} 方向示意"
+                else -> "${component.name} 正负方向"
+            }
             val unit=if(tab==0)d.forceUnit else d.momentUnit
-            Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                if(tab==0) Picker("单位",listOf("N","kN"),if(unit==Units.Newton)0 else 1,Modifier.weight(1f)) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.weight(1.4f)) {
+                    Text(guide,style=MaterialTheme.typography.labelMedium)
+                    Text(if(tab==1) "右手定则" else "+Z 为拉向",style=MaterialTheme.typography.labelMedium)
+                }
+                if(tab==0) Picker("力单位",listOf("N","kN"),if(unit==Units.Newton)0 else 1,Modifier.weight(1f)) {
                     vm.changeUnit(if(it==0)Units.Newton else Units.Kilonewton)
-                } else Picker("单位",listOf("N·mm","N·m"),if(unit==Units.NewtonMillimetre)0 else 1,Modifier.weight(1f)) {
+                } else Picker("力矩单位",listOf("N·mm","N·m"),if(unit==Units.NewtonMillimetre)0 else 1,Modifier.weight(1f)) {
                     vm.changeUnit(if(it==0)Units.NewtonMillimetre else Units.NewtonMetre)
                 }
-                CompactChoice("三维视角","复位",Modifier.weight(1f)) { yaw=ViewPreset.Iso.yaw;pitch=ViewPreset.Iso.pitch }
             }
             val fields=if(tab==0)forceFields else momentFields
             fields.forEach { f ->
@@ -119,6 +123,7 @@ internal fun SpatialLoadEditor(vm: DesignViewModel, geometry: Geometry, input: S
         } }
         if(otherErrors.isNotEmpty())Text("其他参数待修正：${otherErrors.joinToString("、")}",color=MaterialTheme.colorScheme.error,
             style=MaterialTheme.typography.labelMedium)
+      }
     }
 }
 
