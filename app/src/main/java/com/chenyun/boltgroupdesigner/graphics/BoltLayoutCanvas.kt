@@ -15,13 +15,18 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.chenyun.boltgroupdesigner.domain.calculation.*
 import com.chenyun.boltgroupdesigner.domain.model.Point
+import com.chenyun.boltgroupdesigner.domain.model.Units
 import com.chenyun.boltgroupdesigner.graphics.DimensionRenderer.dimension
 import com.chenyun.boltgroupdesigner.graphics.DimensionRenderer.label
 import com.chenyun.boltgroupdesigner.ui.components.format
 import com.chenyun.boltgroupdesigner.ui.theme.*
 
 @Composable
-fun BoltLayoutCanvas(points: List<Point>, edge: Double, modifier: Modifier = Modifier, forces: List<BoltForce>? = null, criticalNumbers: List<Int> = emptyList()) {
+fun BoltLayoutCanvas(
+    points: List<Point>, edge: Double, modifier: Modifier = Modifier,
+    forces: List<BoltForce>? = null, criticalNumbers: List<Int> = emptyList(),
+    lengthUnit: Units = Units.Millimetre,
+) {
     if (points.isEmpty()) {
         Text("输入有效几何参数后显示预览")
         return
@@ -29,8 +34,9 @@ fun BoltLayoutCanvas(points: List<Point>, edge: Double, modifier: Modifier = Mod
     val measurer = rememberTextMeasurer(cacheSize = 96)
     val centroid = BoltGroupCalculator.centroid(points)
     val maximum = forces?.maxOfOrNull { it.magnitude } ?: 0.0
+    fun length(value: Double) = format(value / lengthUnit.factor)
     Canvas(modifier.fillMaxWidth().semantics {
-        contentDescription = "螺栓组图，${points.size} 个螺栓，形心 X ${format(centroid.x)}，Y ${format(centroid.y)} mm"
+        contentDescription = "螺栓组图，${points.size} 个螺栓，形心 X ${length(centroid.x)}，Y ${length(centroid.y)} ${lengthUnit.label}"
     }) {
         val minX = points.minOf { it.x } - edge
         val maxX = points.maxOf { it.x } + edge
@@ -60,8 +66,8 @@ fun BoltLayoutCanvas(points: List<Point>, edge: Double, modifier: Modifier = Mod
         label(measurer, "Y", Offset(c.x + 4.dp.toPx(), 0f))
         val y = br.y + 6.dp.toPx()
         if (w > 0) dimension(Offset(tl.x, y), Offset(br.x, y), measurer,
-            "${format(w)} mm", Offset(tl.x, y + 2.dp.toPx()))
-        if (h > 0) label(measurer, "${format(h)} mm", Offset(0f, (tl.y - 18.dp.toPx()).coerceAtLeast(0f)))
+            "${length(w)} ${lengthUnit.label}", Offset(tl.x, y + 2.dp.toPx()))
+        if (h > 0) label(measurer, "${length(h)} ${lengthUnit.label}", Offset(0f, (tl.y - 18.dp.toPx()).coerceAtLeast(0f)))
         val radius = (if (points.size > 36) 3 else 6).dp.toPx()
         points.forEachIndexed { i, p ->
             val at = screen(p)

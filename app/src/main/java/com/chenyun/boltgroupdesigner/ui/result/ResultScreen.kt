@@ -65,7 +65,7 @@ fun ResultScreen(vm: DesignViewModel, edit: () -> Unit) {
                     if (view == 0) SpatialDistributionCanvas(result, edge)
                     else {
                         BoltLayoutCanvas(result.bolts.map { it.shear.point }, edge, Modifier.height(270.dp),
-                            result.bolts.map { it.shear }, result.peak { it.shear.magnitude }?.numbers.orEmpty())
+                            result.bolts.map { it.shear }, result.peak { it.shear.magnitude }?.numbers.orEmpty(), draft.lengthUnit)
                         Text("箭头为单栓合成剪力。红色为并列最大剪力位置。")
                     }
                 }

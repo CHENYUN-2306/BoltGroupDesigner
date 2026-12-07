@@ -33,7 +33,7 @@ fun HomeScreen(vm: DesignViewModel, design: () -> Unit, fresh: () -> Unit, quick
         }
         Panel {
             Text("布置预览", style = MaterialTheme.typography.titleMedium)
-            BoltLayoutCanvas(geo.points, geo.edge, Modifier.height(154.dp))
+            BoltLayoutCanvas(geo.points, geo.edge, Modifier.height(154.dp), lengthUnit = d.lengthUnit)
         }
         listOf(listOf("新建设计" to fresh, "基础校核" to quick), listOf("标准资料" to reference, "历史项目" to history))
             .forEach { row ->

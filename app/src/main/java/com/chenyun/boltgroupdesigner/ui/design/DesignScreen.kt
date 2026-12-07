@@ -56,7 +56,7 @@ fun DesignScreen(vm: DesignViewModel, onResult: () -> Unit) {
                         Panel {
                             Choice("布置类型", Layout.entries.map { it.label }, d.layout.ordinal,
                                 { vm.update(d.copy(layout = Layout.entries[it])) })
-                            BoltLayoutCanvas(geometry.points, geometry.edge, Modifier.height(172.dp))
+                            BoltLayoutCanvas(geometry.points, geometry.edge, Modifier.height(172.dp), lengthUnit = d.lengthUnit)
                             geometryWarnings(geometry, spec.diameter.toDouble()).forEach {
                                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                             }
