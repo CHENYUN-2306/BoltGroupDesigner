@@ -30,16 +30,22 @@ fun ReferenceScreen() {
             2 -> {
                 Panel {
                     Text("形心与空间偏心", style = MaterialTheme.typography.titleMedium)
-                    Text("C = (Σxi/n, Σyi/n)，n 为螺栓数，坐标单位 mm。Mc = M + e × F，e 为相对形心的作用点，F 以 N 输入，Mc 单位 N·mm。")
+                    FormulaBlock(fraction("x̄ = ","Σ xᵢ","n"),fraction("ȳ = ","Σ yᵢ","n"),equation("M꜀ = M + e × F"))
+                    Text("n 为螺栓数，e 为相对形心的作用点。坐标用 mm，力用 N，力矩用 N·mm。")
                 }
                 Panel {
                     Text("离散几何与剪力", style = MaterialTheme.typography.titleMedium)
-                    Text("Ix = ΣYi²，Iy = ΣXi²，Ixy = ΣXiYi，J = Ix + Iy，单位 mm²。刚性板、等刚度、无摩擦分担时，Vd = (Fx/n, Fy/n)，Vt = Mzc/J · (−Yi, Xi)，单位 N。")
+                    FormulaBlock(equation("Iₓ = Σ Yᵢ²     Iᵧ = Σ Xᵢ²"),equation("Iₓᵧ = Σ XᵢYᵢ     J = Iₓ + Iᵧ"),
+                        fraction("Vd = ","(Fₓ, Fᵧ)","n"),fraction("Vt = ","Mzc · (−Yᵢ, Xᵢ)","J"))
+                    Text("离散几何二次矩用 mm²，剪力用 N。适用于刚性板、等刚度且无摩擦分担的模型。")
                 }
                 Panel {
                     Text("轴向支承与名义应力", style = MaterialTheme.typography.titleMedium)
-                    Text("Ni = Fz/n + aXi + bYi，系数由离散几何矩阵求解，轴向需求单位 N。τ = |V|/A剪，正轴向需求的 σ = Ni/A拉，单位 MPa。理想化组合指标 √(σ² + 3τ²)。")
-                    Text("A = πd²/4，As ≈ π(d − 0.9382P)²/4，面积 mm²，公称直径 d 与螺距 P 单位 mm。")
+                    FormulaBlock(fraction("Nᵢ = ","Fz","n"," + aXᵢ + bYᵢ"),fraction("τ = ","|V|","A剪"),
+                        fraction("σ = ","Nᵢ","A拉"),equation("σₑ = √(σ² + 3τ²)"))
+                    Text("轴向系数由离散几何矩阵求解。轴向需求用 N，应力用 MPa。名义拉应力仅用于拉向需求。")
+                    FormulaBlock(fraction("A = ","πd²","4"),fraction("Aₛ ≈ ","π(d − 0.9382P)²","4"))
+                    Text("d 为公称直径，P 为螺距，长度用 mm，面积用 mm²。")
                     Text(SpatialBoltGroupCalculator.MODEL)
                 }
             }

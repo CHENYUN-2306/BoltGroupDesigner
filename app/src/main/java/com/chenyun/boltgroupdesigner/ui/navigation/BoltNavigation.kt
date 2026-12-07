@@ -1,5 +1,10 @@
 package com.chenyun.boltgroupdesigner.ui.navigation
 
+import androidx.activity.compose.BackHandler
+import android.app.Activity
+import androidx.compose.ui.platform.LocalContext
+import com.chenyun.boltgroupdesigner.ui.scene.SceneScreen
+import com.chenyun.boltgroupdesigner.ui.theme.DesignTokens
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
@@ -25,9 +30,9 @@ import com.chenyun.boltgroupdesigner.ui.result.ResultScreen
 import com.chenyun.boltgroupdesigner.ui.settings.*
 
 private enum class Menu(val label: String, val icon: ImageVector) {
-    Home("首页", Icons.Filled.Home), Design("设计", Icons.Filled.Build),
-    Result("结果", Icons.Filled.List), Reference("资料", Icons.Filled.Info),
-    Settings("我的", Icons.Filled.Person),
+    Home("概览", Icons.Filled.Home), Design("设计", Icons.Filled.Build),
+    Scene("三维", Icons.Filled.Info), Result("结果", Icons.Filled.List),
+    Settings("更多", Icons.Filled.Person),
 }
 
 @Composable
@@ -36,7 +41,11 @@ fun BoltNavigation(vm: DesignViewModel) {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     var confirmNew by rememberSaveable { mutableStateOf(false) }
+    var confirmExit by rememberSaveable { mutableStateOf(false) }
+    val activity = LocalContext.current as? Activity
+    BackHandler(route == Menu.Home.name) { confirmExit = true }
     fun show(menu: Menu) {
+        if (menu != Menu.Scene) vm.sceneFullscreen=false
         nav.navigate(menu.name) {
             popUpTo(nav.graph.findStartDestination().id) { saveState = true }
             launchSingleTop = true
@@ -47,7 +56,7 @@ fun BoltNavigation(vm: DesignViewModel) {
     Scaffold(
         modifier = Modifier.imePadding(),
         bottomBar = {
-            if (route !in listOf("history", "projects")) {
+            if (!vm.sceneFullscreen && route !in listOf("history", "projects", "reference")) {
                 Column {
                     HorizontalDivider()
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
@@ -61,18 +70,25 @@ fun BoltNavigation(vm: DesignViewModel) {
         },
     ) { padding ->
         NavHost(nav, startDestination = Menu.Home.name, modifier = Modifier.padding(padding).consumeWindowInsets(padding),
-            enterTransition = { fadeIn(tween(130)) }, exitTransition = { fadeOut(tween(100)) },
-            popEnterTransition = { fadeIn(tween(130)) }, popExitTransition = { fadeOut(tween(100)) }) {
+            enterTransition = { fadeIn(tween(DesignTokens.motionMillis)) }, exitTransition = { fadeOut(tween(100)) },
+            popEnterTransition = { fadeIn(tween(DesignTokens.motionMillis)) }, popExitTransition = { fadeOut(tween(100)) }) {
             composable(Menu.Home.name) {
                 HomeScreen(vm, { show(Menu.Design) }, { confirmNew = true }, {
                     vm.step = 5
                     show(Menu.Design)
-                }, { show(Menu.Reference) }, { nav.navigate("history") }, { show(Menu.Settings) })
+                }, { nav.navigate("reference") }, { nav.navigate("history") }, { show(Menu.Settings) },
+                    { vm.calculate { show(Menu.Result) } })
             }
             composable(Menu.Design.name) { DesignScreen(vm) { show(Menu.Result) } }
             composable(Menu.Result.name) { ResultScreen(vm) { show(Menu.Design) } }
-            composable(Menu.Reference.name) { ReferenceScreen() }
-            composable(Menu.Settings.name) { SettingsScreen(vm, { nav.navigate("history") }, { nav.navigate("projects") }) }
+            composable(Menu.Scene.name) { SceneScreen(vm) { vm.resultTab=3; show(Menu.Result) } }
+            composable("reference") {
+                Column(Modifier.fillMaxSize()) {
+                    TextButton({ nav.popBackStack() }, Modifier.heightIn(min=48.dp)) { Text("返回") }
+                    Box(Modifier.weight(1f)) { ReferenceScreen() }
+                }
+            }
+            composable(Menu.Settings.name) { SettingsScreen(vm, { nav.navigate("history") }, { nav.navigate("projects") }, { nav.navigate("reference") }) }
             composable("history") {
                 HistoryScreen(vm, { nav.popBackStack() }, {
                     vm.begin(it)
@@ -84,6 +100,11 @@ fun BoltNavigation(vm: DesignViewModel) {
             }
         }
     }
+
+    if (confirmExit) AlertDialog(onDismissRequest={confirmExit=false},title={Text("退出工作台？")},
+        text={Text("当前输入可作为草稿恢复。")},
+        confirmButton={TextButton({vm.storeDraft(); confirmExit=false; activity?.finish()}){Text("保存并退出")}},
+        dismissButton={TextButton({confirmExit=false}){Text("继续编辑")}})
 
     if (confirmNew) AlertDialog(
         onDismissRequest = { confirmNew = false },

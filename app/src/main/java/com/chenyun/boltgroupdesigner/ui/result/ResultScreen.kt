@@ -33,7 +33,7 @@ fun ResultScreen(vm: DesignViewModel, edit: () -> Unit) {
     val draft = vm.draft
     val engineering = vm.jointResult
     val assembly = remember(draft) { vm.boltDimensions(draft)?.let { JointInputReader(draft).assembly(it) } }
-    var selected by rememberSaveable { mutableIntStateOf(1) }
+
     if (result == null) {
         Page {
             Heading("结果", draft.name)
@@ -57,14 +57,14 @@ fun ResultScreen(vm: DesignViewModel, edit: () -> Unit) {
         Row(Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             tabs.forEachIndexed { i, label ->
-                val selected = vm.resultTab == i
+                val activeTab = vm.resultTab == i
                 Surface(Modifier.weight(1f).heightIn(min = 48.dp)
-                    .selectable(selected = selected, role = Role.Tab, onClick = { vm.resultTab = i }),
-                    color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+                    .selectable(selected = activeTab, role = Role.Tab, onClick = { vm.resultTab = i }),
+                    color = if (activeTab) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(5.dp)) {
                         Text(label, style = MaterialTheme.typography.bodyMedium,
-                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                            color = if (activeTab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }
@@ -73,6 +73,10 @@ fun ResultScreen(vm: DesignViewModel, edit: () -> Unit) {
             0 -> Page(Modifier.weight(1f)) {
                 Overview(result, draft)
                 engineering?.let { ComprehensiveSummary(it,draft.forceUnit,draft.momentUnit) }
+                if (result.balanced) ResultChart(result,engineering,draft,vm.selectedBolt) {
+                    vm.selectedBolt=it
+                    vm.resultTab=3
+                }
             }
             1 -> Page(Modifier.weight(1f)) {
                 engineering?.let { FailureCards(it,assembly,draft.lengthUnit) }
@@ -88,8 +92,8 @@ fun ResultScreen(vm: DesignViewModel, edit: () -> Unit) {
                             0, 1 -> {
                                 if (draft.connection == Connection.Friction || draft.joint.preloadEnabled)
                                     Text("V1.1 线性需求参考图。实际夹紧、螺栓总轴向力与滑移请查看综合校核。")
-                                SpatialDistributionCanvas(result, edge, planar = view == 1, selected = selected) {
-                                    selected = it
+                                SpatialDistributionCanvas(result, edge, planar = view == 1, selected = vm.selectedBolt) {
+                                    vm.selectedBolt = it
                                     vm.resultTab = 3
                                 }
                             }
@@ -108,14 +112,14 @@ fun ResultScreen(vm: DesignViewModel, edit: () -> Unit) {
                     val ordered = if (sort == 0) result.bolts else result.bolts.sortedByDescending {
                         metrics[sort - 1].value(it)?.let { value -> kotlin.math.abs(value) } ?: -1.0
                     }
-                    val index = ordered.indexOfFirst { it.number == selected }.coerceAtLeast(0)
+                    val index = ordered.indexOfFirst { it.number == vm.selectedBolt }.coerceAtLeast(0)
                     Panel {
                         Choice("排序", listOf("编号") + metrics.map { it.label }, sort, { sort = it })
-                        Choice("选择螺栓", ordered.map { "${it.number} 号" }, index, { selected = ordered[it].number })
+                        Choice("选择螺栓", ordered.map { "${it.number} 号" }, index, { vm.selectedBolt = ordered[it].number })
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            TextButton({ selected = ordered[index - 1].number }, enabled = index > 0) { Text("上一栓") }
+                            TextButton({ vm.selectedBolt = ordered[index - 1].number }, enabled = index > 0) { Text("上一栓") }
                             Text("${index + 1} / ${ordered.size}", Modifier.align(Alignment.CenterVertically))
-                            TextButton({ selected = ordered[index + 1].number }, enabled = index < ordered.lastIndex) { Text("下一栓") }
+                            TextButton({ vm.selectedBolt = ordered[index + 1].number }, enabled = index < ordered.lastIndex) { Text("下一栓") }
                         }
                     }
                     if (draft.connection == Connection.Friction || draft.joint.preloadEnabled)
@@ -124,7 +128,7 @@ fun ResultScreen(vm: DesignViewModel, edit: () -> Unit) {
                 }
             }
             else -> Page(Modifier.weight(1f)) {
-                val bolt = result.bolts.firstOrNull { it.number == selected } ?: result.bolts.first()
+                val bolt = result.bolts.firstOrNull { it.number == vm.selectedBolt } ?: result.bolts.first()
                 val precision = LocalPrecision.current
                 val fmt: (Double) -> String = { format(it,precision) }
                 val report = calculationReport(result, draft, bolt, fmt) +
@@ -133,19 +137,21 @@ fun ResultScreen(vm: DesignViewModel, edit: () -> Unit) {
                 var copied by remember { mutableStateOf(false) }
                 Panel {
                     Choice("查看计算过程", result.bolts.map { "${it.number} 号螺栓" }, bolt.number - 1, {
-                        selected = it + 1
+                        vm.selectedBolt = it + 1
                         copied = false
                     })
                     Button({
                         val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return@Button
                         clipboard.setPrimaryClip(ClipData.newPlainText("螺栓组计算过程",
-                            report.joinToString("\n\n") { "${it.first}\n${it.second}" }))
+                            report.joinToString("\n\n",transform=ReportSection::asText)))
                         copied = true
                     }, Modifier.heightIn(min = 48.dp)) { Text(if (copied) "已复制计算过程" else "复制为文本") }
                 }
-                report.forEach { (title, content) -> Panel {
-                    Text(title, style = MaterialTheme.typography.titleMedium)
-                    Text(content)
+                Panel { PdfExport(draft.name,report) }
+                report.forEach { section -> Panel {
+                    Text(section.title, style = MaterialTheme.typography.titleMedium)
+                    FormulaBlock(*section.equations.toTypedArray())
+                    Text(section.body)
                 } }
                 BalanceDetails(result, draft)
             }
@@ -160,7 +166,7 @@ private fun FailedBalance(result: SpatialResult) {
     if (result.trace.geometry.rank < 2 && result.trace.balance.any { it.name in listOf("Mx", "My") && !it.passed })
         Text("当前布置无法通过所选模型平衡指定方向的倾覆力矩。")
     if (result.trace.geometry.j == 0.0 && result.trace.balance.any { it.name == "Mz" && !it.passed })
-        Text("J = 0，当前布置无法通过离散剪力模型平衡 Mz。")
+        Text("当前布置的极惯性矩为零，离散剪力模型无法平衡绕 Z 轴的扭矩。")
     Text("请查看平衡校验并检查布置、参考点及载荷。")
 }
 
@@ -225,7 +231,8 @@ private fun BalanceDetails(result: SpatialResult, draft: DesignInput) {
     val g = trace.geometry
     Panel {
         Text(if (result.balanced) "六分量平衡校验通过" else "六分量平衡校验失败", style = MaterialTheme.typography.titleLarge)
-        Text("表中为分配到各位置的载荷需求，实际支承反力方向与之相反。残差 = 分配合计 − 目标。")
+        Text("表中为分配到各位置的载荷需求，实际支承反力方向与之相反。")
+        FormulaBlock(equation("残差 = 分配合计 − 目标"))
         if (!result.balanced) FailedBalance(result)
     }
     trace.balance.forEach { term ->
@@ -255,7 +262,8 @@ private fun BalanceDetails(result: SpatialResult, draft: DesignInput) {
         KeyValue("条件数", g.condition?.let { number(it) } ?: "奇异 · 伪逆")
         KeyValue("Mx 分项系数 (a, b)", "(${number(trace.mxCoefficients.x)}, ${number(trace.mxCoefficients.y)}) N/mm")
         KeyValue("My 分项系数 (a, b)", "(${number(trace.myCoefficients.x)}, ${number(trace.myCoefficients.y)}) N/mm")
-        Text("Ni = Fz/n + a·Xi + b·Yi。系数由 [Iy Ixy; Ixy Ix] 对称特征分解求得。")
+        FormulaBlock(fraction("Nᵢ = ","Fz","n"," + aXᵢ + bYᵢ"))
+        Text("系数由对称几何矩阵的特征分解求得。")
         Text("Ix、Iy、Ixy、J 为螺栓中心的离散几何二次矩，单位 mm²。")
         if (g.nearSingular) Text("近似奇异，结果对几何扰动敏感。", color = MaterialTheme.colorScheme.error)
     }
@@ -265,7 +273,7 @@ private fun BalanceDetails(result: SpatialResult, draft: DesignInput) {
         KeyValue("剪切面积依据", trace.sections.shearSource)
         KeyValue("拉伸面积", "${number(trace.sections.tensionArea)} mm²")
         KeyValue("拉伸面积依据", trace.sections.tensionSource)
-        Text("V = V直接 + V扭矩，τ = |V|/A剪。拉向名义应力 σ = N/A拉。名义组合指标为 √(σ² + 3τ²)。")
+        FormulaBlock(equation("V = V直接 + V扭矩"), fraction("τ = ","|V|","A剪"),fraction("σ = ","N","A拉"),equation("σₑ = √(σ² + 3τ²)"))
     }
 }
 

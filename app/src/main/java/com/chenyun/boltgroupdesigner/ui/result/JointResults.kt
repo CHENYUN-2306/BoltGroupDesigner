@@ -57,7 +57,7 @@ internal fun FailureCards(result: JointResult, assembly: JointAssembly?, unit: U
             }
             if (expanded == i) {
                 if (assembly != null) JointSectionCanvas(assembly,result,unit)
-                KeyValue("公式",check.formula)
+                FormulaBlock(*check.formula.split("，").map(::equation).toTypedArray())
                 KeyValue("许用值或容量",check.limit?.let { "${number(it)} ${check.unit}" } ?: "—")
                 KeyValue("利用率",check.utilization?.let { "${number(it*100)}%" } ?: "—")
                 KeyValue("裕度比",check.margin?.let { number(it) } ?: "—")
@@ -69,24 +69,29 @@ internal fun FailureCards(result: JointResult, assembly: JointAssembly?, unit: U
         }
     }
 }
-internal fun jointTrace(result: JointResult, fmt: (Double) -> String): List<Pair<String,String>> = buildList {
+internal fun jointTrace(result: JointResult, fmt: (Double) -> String): List<ReportSection> = buildList {
     result.preload?.let { p ->
         fun range(v: LoadRange) = listOf(v.min,v.target,v.max).joinToString(" / ",transform = fmt)
-        add("12 装配预紧与运行预紧" to "下限 / 目标 / 上限\n装配 ${range(p.initial)} N\n运行 ${range(p.remaining)} N\nT=K·FV·d：${p.torque?.let { range(it) + " N·mm" } ?: "缺少 K"}")
+        add(ReportSection("12 装配预紧与运行预紧",
+            "下限 / 目标 / 上限\n装配 ${range(p.initial)} N\n运行 ${range(p.remaining)} N\n估算扭矩：${p.torque?.let { range(it) + " N·mm" } ?: "缺少 K"}",
+            listOf(equation("T = K · Fᵥ · d"))))
     }
     listOf("螺栓" to result.boltStiffness,"连接件" to result.memberStiffness).forEach { (label,stiffness) ->
         if (stiffness != null) {
             val segments = stiffness.segments.joinToString("\n") {
-                "${it.name}：${fmt(it.length)}/(${fmt(it.modulus)} × ${fmt(it.area)}) = ${fmt(it.flexibility)} mm/N"
+                "${it.name}：长度 ${fmt(it.length)} mm，模量 ${fmt(it.modulus)} MPa，面积 ${fmt(it.area)} mm²，柔度 ${fmt(it.flexibility)} mm/N"
             }
-            add("13 $label 串联刚度" to "k = 1/Σ(L/EA) = ${fmt(stiffness.value)} N/mm\n${segments.ifBlank { "用户输入刚度" }}")
+            add(ReportSection("13 $label 串联刚度","刚度 ${fmt(stiffness.value)} N/mm\n${segments.ifBlank { "用户输入刚度" }}",
+                listOf(fraction("k = ","1","Σ(L/EA)"))))
         }
     }
     result.contact?.let { p ->
-        add("14 同轴接触与分离" to "C=${result.ratio?.let(fmt) ?: "—"}。最小剩余预紧工况：FA=${fmt(p.external)} N，Fb=${fmt(p.bolt)} N，FK=${fmt(p.clamp)} N。Fb−FK−FA=${fmt(p.balanceResidual)} N。FA_sep=${fmt(p.separationLoad)} N。")
+        add(ReportSection("14 同轴接触与分离","相对刚度 ${result.ratio?.let(fmt) ?: "—"}。最小剩余预紧工况：外力 ${fmt(p.external)} N，螺栓力 ${fmt(p.bolt)} N，夹紧力 ${fmt(p.clamp)} N，残差 ${fmt(p.balanceResidual)} N，临界外载 ${fmt(p.separationLoad)} N。",
+            listOf(equation("残差 = Fᵦ − Fₖ − Fₐ"),fraction("Fₐ,sep = ","Fᵥ","1 − C"))))
     }
     result.checks.forEach { check ->
-        val inputs = check.inputs.entries.joinToString("；") { "${it.key}=${fmt(it.value)}" }
-        add(check.name to "${check.formula}\n${check.location} · ${check.state.label}\n输入：$inputs\n计算值：${check.value?.let(fmt) ?: "—"} ${check.unit}；边界：${check.limit?.let(fmt) ?: "—"} ${check.unit}\n${check.explanation}")
+        val inputs = check.inputs.entries.joinToString("；") { "${it.key}  ${fmt(it.value)}" }
+        add(ReportSection(check.name,"${check.location} · ${check.state.label}\n输入：$inputs\n计算值：${check.value?.let(fmt) ?: "—"} ${check.unit}；边界：${check.limit?.let(fmt) ?: "—"} ${check.unit}\n${check.explanation}",
+            check.formula.split("，").map(::equation)))
     }
 }

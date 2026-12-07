@@ -95,8 +95,9 @@ internal fun LoadTrace(load: LoadTransformation, draft: DesignInput) {
     KeyValue("力 Fx / Fy / Fz", vectorText(load.input.force, draft.forceUnit))
     KeyValue("相对形心 ex / ey / ez", vectorText(load.offset, draft.lengthUnit))
     KeyValue("原始力矩 Mx / My / Mz", vectorText(load.input.moment, draft.momentUnit))
-    KeyValue("偏心附加力矩 e × F", vectorText(load.extraMoment, draft.momentUnit))
+    KeyValue("偏心附加力矩", vectorText(load.extraMoment, draft.momentUnit))
     KeyValue("形心等效力矩", vectorText(load.centroidMoment, draft.momentUnit))
-    Text("Mc = M + e × F。分量依次为 ey·Fz − ez·Fy、ez·Fx − ex·Fz、ex·Fy − ey·Fx。",
-        style = MaterialTheme.typography.bodyMedium)
+    FormulaBlock(equation("M꜀ = M + e × F"),equation("ΔMₓ = eᵧ Fz − ez Fᵧ"),
+        equation("ΔMᵧ = ez Fₓ − eₓ Fz"),equation("ΔMz = eₓ Fᵧ − eᵧ Fₓ"))
+    Text("附加力矩按输入作用点相对形心的偏移计算。", style = MaterialTheme.typography.bodyMedium)
 }

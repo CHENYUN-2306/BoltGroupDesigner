@@ -11,6 +11,7 @@ import com.chenyun.boltgroupdesigner.data.repository.StoredProject
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collect
@@ -47,6 +48,9 @@ class DesignViewModel(application: Application) : AndroidViewModel(application) 
     var history by mutableStateOf(repository.projects(true))
         private set
     var resultTab by mutableStateOf(0)
+    var selectedBolt by mutableStateOf(1)
+    var sceneFullscreen by mutableStateOf(false)
+    private var debounce: Job? = null
 
     fun update(value: DesignInput) {
         if (value == draft) return
@@ -56,6 +60,7 @@ class DesignViewModel(application: Application) : AndroidViewModel(application) 
         jointResult = null
         result = null
         failure = null
+        queueLive()
     }
 
     fun changeUnit(unit: Units) {
@@ -67,6 +72,19 @@ class DesignViewModel(application: Application) : AndroidViewModel(application) 
 
     fun defaultUnit(unit: Units) { viewModelScope.launch { settingsStore.setUnit(unit) } }
     fun precision(value: Int) { viewModelScope.launch { settingsStore.setPrecision(value) } }
+    fun theme(mode: ThemeMode) { viewModelScope.launch { settingsStore.setTheme(mode) } }
+    fun liveMode(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setLive(enabled) }
+        if (enabled) queueLive(force = true) else debounce?.cancel()
+    }
+
+    private fun queueLive(force: Boolean = false) {
+        debounce?.cancel()
+        if (settings.live || force) debounce = viewModelScope.launch {
+            delay(650)
+            calculate(automatic = true) { }
+        }
+    }
 
     fun saveProject(name: String) {
         val snapshot = draft.copy(name = name.trim())
@@ -122,7 +140,7 @@ class DesignViewModel(application: Application) : AndroidViewModel(application) 
             else reader.number(field, Double.MIN_VALUE, Double.MAX_VALUE)
         val limits = AllowableStresses(allowable(Field.Allowable), allowable(Field.AllowableTension), allowable(Field.AllowableEquivalent))
         val customShear = draft.customArea || draft.threaded
-        val shearSource = if (customShear) draft[Field.Source] else "公称杆部面积 πd²/4"
+        val shearSource = if (customShear) draft[Field.Source] else "公称杆部面积"
         val tensionSource = if (draft.tensionAreaMode == TensionAreaMode.Custom) draft[Field.TensionSource] else draft.tensionAreaMode.label
         val sameSection = if (customShear || draft.tensionAreaMode == TensionAreaMode.Custom) draft.confirmSameSection
             else draft.tensionAreaMode == TensionAreaMode.Shank
@@ -141,8 +159,11 @@ class DesignViewModel(application: Application) : AndroidViewModel(application) 
 
     fun storeDraft() { repository.saveDraft(draft) }
 
-    fun calculate(onComplete: () -> Unit) {
-        if (busy) return
+    fun calculate(automatic: Boolean = false, onComplete: () -> Unit) {
+        if (!automatic) {
+            debounce?.cancel()
+            if (busy) cancelCalculation()
+        } else if (busy) return
         result = null
         jointResult = null
         failure = null
@@ -158,7 +179,7 @@ class DesignViewModel(application: Application) : AndroidViewModel(application) 
             else -> null
         }
         if (problem != null) {
-            step = problem.first
+            if (!automatic) step = problem.first
             failure = problem.second
             return
         }
@@ -174,12 +195,12 @@ class DesignViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 result = spatial
                 jointResult = comprehensive
-                if (spatial.balanced) {
+                selectedBolt = selectedBolt.coerceIn(1,spatial.bolts.size)
+                if (!automatic && spatial.balanced) {
                     repository.save(StoredProject.create(snapshot, comprehensive.status), history = true)
                     history = repository.projects(true)
                 }
-                resultTab = 0
-                onComplete()
+                if (!automatic) { resultTab = 0; onComplete() }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (invalid: IllegalArgumentException) {

@@ -30,7 +30,17 @@ class DesignJourneyTest {
         compose.onNodeWithText("接触面分离").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("计算过程").performClick()
         compose.onNodeWithText("复制为文本").assertIsDisplayed()
+        compose.onAllNodesWithTag("formula-block").onFirst().performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("受力图形").performClick()
         compose.onNodeWithContentDescription("螺栓组空间受力示意，4 个螺栓。可通过视角菜单切换方向。").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("三维",substring=false).performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("solid-view").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("solid-view").performTouchInput { swipeLeft() }.assertIsDisplayed()
+        compose.onNodeWithText("全屏",substring=false).performClick()
+        compose.onNodeWithText("退出全屏").assertIsDisplayed().performClick()
+        compose.onNodeWithText("二维工程图").performClick()
+        compose.onNodeWithTag("plan-view").assertIsDisplayed()
+        compose.onNodeWithText("切换三维").performClick()
+        compose.onNodeWithTag("solid-view").assertIsDisplayed()
     }
 }

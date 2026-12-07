@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import java.util.Locale
+import com.chenyun.boltgroupdesigner.ui.theme.DesignTokens
 import kotlin.math.abs
 
 val LocalPrecision = staticCompositionLocalOf { 3 }
@@ -31,7 +32,7 @@ fun number(value: Double) = format(value, LocalPrecision.current)
 @Composable
 fun Page(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = DesignTokens.pageGutter, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content,
     )
@@ -39,8 +40,8 @@ fun Page(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> U
 
 @Composable
 fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
+        Column(Modifier.padding(DesignTokens.spacing), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
 }
 

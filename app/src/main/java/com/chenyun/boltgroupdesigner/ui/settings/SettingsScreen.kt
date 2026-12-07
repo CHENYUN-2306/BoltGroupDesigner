@@ -6,19 +6,28 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.chenyun.boltgroupdesigner.data.repository.StoredProject
+import com.chenyun.boltgroupdesigner.data.local.ThemeMode
 import com.chenyun.boltgroupdesigner.domain.model.Units
 import com.chenyun.boltgroupdesigner.domain.validation.DesignInput
 import com.chenyun.boltgroupdesigner.ui.components.*
 import com.chenyun.boltgroupdesigner.ui.design.DesignViewModel
+import com.chenyun.boltgroupdesigner.ui.components.ProjectJsonExport
 
 @Composable
-fun SettingsScreen(vm: DesignViewModel, history: () -> Unit, projects: () -> Unit) {
+fun SettingsScreen(vm: DesignViewModel, history: () -> Unit, projects: () -> Unit, reference: () -> Unit) {
     val settings = vm.settings
     Page {
-        Heading("我的")
+        Heading("更多")
         Panel {
             OutlinedButton(projects, Modifier.heightIn(min = 48.dp)) { Text("项目管理") }
             OutlinedButton(history, Modifier.heightIn(min = 48.dp)) { Text("历史计算记录") }
+            OutlinedButton(reference, Modifier.heightIn(min = 48.dp)) { Text("规格、材料与计算资料") }
+        }
+        Panel {
+            Text("外观与计算", style = MaterialTheme.typography.titleMedium)
+            Choice("主题",ThemeMode.entries.map { it.label },settings.theme.ordinal,{ vm.theme(ThemeMode.entries[it]) })
+            Choice("计算方式",listOf("手动计算","实时计算"),if (settings.live) 1 else 0,
+                { vm.liveMode(it == 1) })
         }
         Panel {
             Text("新项目默认单位", style = MaterialTheme.typography.titleMedium)
@@ -32,7 +41,7 @@ fun SettingsScreen(vm: DesignViewModel, history: () -> Unit, projects: () -> Uni
         }
         Panel {
             Text("关于软件", style = MaterialTheme.typography.titleMedium)
-            KeyValue("版本", "V1.3.0")
+            KeyValue("版本", "V1.4.0")
             Text("离线分析螺栓组的理想化载荷需求与名义应力。草稿和项目保存在本机。")
         }
     }
@@ -48,6 +57,7 @@ fun HistoryScreen(vm: DesignViewModel, back: () -> Unit, open: (DesignInput) -> 
     Page {
         Heading(if (historical) "历史计算记录" else "项目管理", if (historical) "最近 30 个已计算方案" else null)
         TextButton(back, Modifier.heightIn(min = 48.dp)) { Text("返回") }
+        if (!historical) Panel { ProjectJsonExport(vm.draft) }
         if (!historical) Button({ name = vm.draft.name; naming = true }, Modifier.heightIn(min = 48.dp)) { Text("保存当前草稿") }
         if (entries.isEmpty()) Panel { Text(if (historical) "完成计算后，方案会显示在这里。" else "尚无手动保存的项目。") }
         entries.forEach { project ->

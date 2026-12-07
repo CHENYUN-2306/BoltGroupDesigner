@@ -197,9 +197,9 @@ fun DesignScreen(vm: DesignViewModel, onResult: () -> Unit) {
                 if (step > 0) OutlinedButton(onClick = { if (vm.busy) vm.cancelCalculation() else vm.step-- },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(if (vm.busy) "取消计算" else "上一步") }
                 Button(onClick = {
-                    if (step < 6) vm.step++ else vm.calculate(onResult)
-                }, enabled = stepValid && !vm.busy, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                    Text(if (vm.busy) "计算中…" else if (step < 6) "下一步" else "开始计算")
+                    if (step < 6) vm.step++ else vm.calculate(onComplete = onResult)
+                }, enabled = stepValid && (!vm.busy || vm.settings.live), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Text(if (vm.busy && step == 6) "计算中…" else if (step < 6) "下一步" else "开始计算")
                 }
             }
         }

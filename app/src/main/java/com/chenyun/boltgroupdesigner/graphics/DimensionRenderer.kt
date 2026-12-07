@@ -15,11 +15,11 @@ object DimensionRenderer {
         drawText(measurer, value, topLeft = at, style = TextStyle(color = color, fontSize = 12.sp))
     }
 
-    fun DrawScope.dimension(from: Offset, to: Offset, measurer: TextMeasurer, value: String, textAt: Offset) {
-        drawLine(SecondaryInk, from, to, 1.dp.toPx())
+    fun DrawScope.dimension(from: Offset, to: Offset, measurer: TextMeasurer, value: String, textAt: Offset, color: Color = SecondaryInk) {
+        drawLine(color, from, to, 1.dp.toPx())
         val tick = Offset(3.dp.toPx(), -3.dp.toPx())
-        drawLine(SecondaryInk, from - tick, from + tick, 1.dp.toPx())
-        drawLine(SecondaryInk, to - tick, to + tick, 1.dp.toPx())
-        label(measurer, value, textAt)
+        drawLine(color, from - tick, from + tick, 1.dp.toPx())
+        drawLine(color, to - tick, to + tick, 1.dp.toPx())
+        label(measurer, value, textAt, color)
     }
 }
