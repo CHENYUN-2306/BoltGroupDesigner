@@ -1,0 +1,91 @@
+package com.chenyun.boltgroupdesigner.ui.components
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import java.util.Locale
+import kotlin.math.abs
+
+fun format(value: Double): String = when {
+    value == 0.0 -> "0"
+    abs(value) < 0.001 || abs(value) >= 1e7 -> String.format(Locale.ROOT, "%.3g", value)
+    else -> String.format(Locale.ROOT, "%.3f", value).trimEnd('0').trimEnd('.')
+}
+
+@Composable
+fun Page(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        content = content,
+    )
+}
+
+@Composable
+fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    }
+}
+
+@Composable
+fun Heading(title: String, subtitle: String? = null) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(title, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.secondary)
+        subtitle?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+fun Input(label: String, value: String, onChange: (String) -> Unit, error: String? = null,
+          modifier: Modifier = Modifier, numeric: Boolean = true) {
+    OutlinedTextField(
+        value = value, onValueChange = { if (it.length <= 128) onChange(it) },
+        label = { Text(label) }, modifier = modifier.fillMaxWidth(), singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text),
+        isError = error != null,
+        supportingText = error?.let { message -> { Text(message) } },
+    )
+}
+
+@Composable
+fun Choice(label: String, options: List<String>, index: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box(modifier.fillMaxWidth()) {
+        OutlinedButton(
+            onClick = { open = true },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) {
+            Text("$label · ${options[index]}", Modifier.weight(1f))
+            Text("▾")
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEachIndexed { i, item ->
+                DropdownMenuItem(text = { Text(item, style = MaterialTheme.typography.bodyLarge) },
+                    onClick = { open = false; onSelect(i) })
+            }
+        }
+    }
+}
+
+@Composable
+fun KeyValue(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium)
+        Text(value, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End)
+    }
+}
