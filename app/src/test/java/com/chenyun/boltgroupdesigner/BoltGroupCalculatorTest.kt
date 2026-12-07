@@ -64,6 +64,12 @@ class BoltGroupCalculatorTest {
         assertEquals(loads(d).loads!!.mz, loads(changed).loads!!.mz, 1e-9)
     }
 
+    @Test fun unitChangeAlsoRescalesLongDecimalAcceptedByTheInput() {
+        val initial = DesignInput().with(Field.Fx, "1." + "0".repeat(75) + "1")
+        val converted = initial.withUnit(Units.Newton)
+        assertEquals(loads(initial).loads!!.fx, loads(converted).loads!!.fx, 1e-9)
+    }
+
     @Test fun layoutsAndFieldErrors() {
         val expected = listOf(4, 4, 4, 4, 4, 1)
         Layout.entries.zip(expected).forEach { (layout, n) ->

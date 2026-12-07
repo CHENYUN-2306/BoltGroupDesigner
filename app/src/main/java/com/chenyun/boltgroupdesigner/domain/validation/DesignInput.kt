@@ -41,11 +41,12 @@ data class DesignInput(
         val active = if (force) forceFields else momentFields
         val ratio = BigDecimal.valueOf(old.factor / unit.factor)
         val updated = active.fold(this) { draft, field ->
-            val value = draft[field].trim().takeIf { it.length <= 64 }?.toBigDecimalOrNull()
-            if (value == null || value.scale() !in -320..320) draft
+            val value = draft[field].trim().toBigDecimalOrNull()
+            if (value == null || !value.toDouble().isFinite()) draft
+            else if (value.toDouble() == 0.0) draft.with(field, "0")
             else {
                 val converted = value.multiply(ratio).stripTrailingZeros()
-                draft.with(field, converted.toPlainString().takeIf { it.length <= 64 } ?: converted.toString())
+                draft.with(field, converted.toPlainString().takeIf { it.length <= 128 } ?: converted.toString())
             }
         }
         return if (force) updated.copy(forceUnit = unit) else updated.copy(momentUnit = unit)
@@ -58,7 +59,7 @@ class InputReader(private val draft: DesignInput) {
     val errors = linkedMapOf<String, String>()
 
     fun number(key: String, raw: String, min: Double, max: Double): Double? {
-        val value = raw.trim().toDoubleOrNull()
+        val value = raw.trim().toBigDecimalOrNull()?.toDouble()
         if (value == null || !value.isFinite() || value !in min..max) {
             errors[key] = if (raw.isBlank()) "请输入数值" else "请输入范围内的有限数值（$min ～ $max）"
             return null
