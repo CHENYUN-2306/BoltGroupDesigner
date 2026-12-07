@@ -9,6 +9,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -57,10 +58,13 @@ fun Heading(title: String, subtitle: String? = null) {
 
 @Composable
 fun Input(label: String, value: String, onChange: (String) -> Unit, error: String? = null,
-          modifier: Modifier = Modifier, numeric: Boolean = true, signed: Boolean = false) {
+          modifier: Modifier = Modifier, numeric: Boolean = true, signed: Boolean = false,
+          resetValue: String? = null) {
+    var focused by remember { mutableStateOf(false) }
+    var options by remember { mutableStateOf(false) }
     OutlinedTextField(
         value = value, onValueChange = { if (it.length <= 128) onChange(it) },
-        label = { Text(label) }, modifier = modifier.fillMaxWidth(), singleLine = true,
+        label = { Text(label) }, modifier = modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }, singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text),
         isError = error != null,
         trailingIcon = if (signed) {
@@ -71,7 +75,21 @@ fun Input(label: String, value: String, onChange: (String) -> Unit, error: Strin
                 ) { Text("±", style = MaterialTheme.typography.titleMedium) }
             }
         } else null,
-        supportingText = error?.let { message -> { Text(message) } },
+        supportingText = if (error != null || numeric && (focused || options) && value.isNotEmpty()) {
+            {
+                if (error != null) Text(error)
+                else Box {
+                    TextButton({ options=true },Modifier.heightIn(min=48.dp)) { Text("数值操作") }
+                    DropdownMenu(options,{ options=false }) {
+                        DropdownMenuItem(text={Text("清空数值")},onClick={options=false;onChange("")})
+                        if (resetValue != null) DropdownMenuItem(text={Text("恢复默认值")},onClick={
+                            options=false
+                            onChange(resetValue)
+                        })
+                    }
+                }
+            }
+        } else null,
     )
 }
 

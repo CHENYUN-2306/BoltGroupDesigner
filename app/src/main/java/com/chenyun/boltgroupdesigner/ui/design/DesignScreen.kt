@@ -211,5 +211,6 @@ internal fun DesignField(vm: DesignViewModel, field: Field, errors: Map<String, 
                          label: String = field.label, focused: (() -> Unit)? = null) {
     val signed = field in forceFields || field in momentFields || field in referenceFields || field == Field.Angle
     Input(label, vm.draft[field], { vm.update(vm.draft.with(field, it)) }, errors[field.name],
-        modifier = Modifier.testTag("field-${field.name}").onFocusChanged { if (it.isFocused) focused?.invoke() }, signed = signed)
+        modifier = Modifier.testTag("field-${field.name}").onFocusChanged { if (it.isFocused) focused?.invoke() }, signed = signed,
+        resetValue = DesignInput().withUnit(vm.draft.forceUnit).withUnit(vm.draft.momentUnit).withUnit(vm.draft.lengthUnit)[field])
 }

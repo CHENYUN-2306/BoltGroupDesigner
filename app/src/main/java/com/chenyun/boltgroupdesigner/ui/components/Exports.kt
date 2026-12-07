@@ -70,20 +70,36 @@ internal fun PngExport(layer: GraphicsLayer, name: String, title: String, metada
     FileExport("导出 PNG",name,"image/png") { stream ->
         val original = layer.toImageBitmap().asAndroidBitmap()
         withContext(Dispatchers.IO) {
-            val header = 98
             val width = maxOf(original.width,680)
-            val output = Bitmap.createBitmap(width,original.height+header+46,Bitmap.Config.ARGB_8888)
+            val imageHeight = ((original.height.toLong() * width) / original.width.coerceAtLeast(1)).toInt().coerceAtLeast(1)
+            fun layout(text: String, size: Float, color: Int) = StaticLayout.Builder.obtain(text,0,text.length,
+                TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize=size; this.color=color },width-36)
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(false).build()
+            val heading = layout(title,25f,Color.rgb(24,42,63))
+            val detail = layout(metadata,17f,Color.DKGRAY)
+            val foot = layout(legend,17f,Color.DKGRAY)
+            val header = heading.height+detail.height+42
+            val output = Bitmap.createBitmap(width,imageHeight+header+foot.height+24,Bitmap.Config.ARGB_8888)
+            val source = if (original.config == Bitmap.Config.HARDWARE)
+                original.copy(Bitmap.Config.ARGB_8888,false) ?: error("无法转换图形") else original
             try {
                 val canvas = Canvas(output)
                 canvas.drawColor(Color.WHITE)
-                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(24,42,63); textSize=26f }
-                canvas.drawText(title.take(42),18f,37f,paint)
-                paint.textSize = 17f
-                canvas.drawText(metadata.take(120),18f,69f,paint)
-                canvas.drawBitmap(original,null,android.graphics.Rect(0,header,width,header+original.height),paint)
-                canvas.drawText(legend.take(100),18f,header+original.height+28f,paint)
+                fun drawBlock(block: StaticLayout, top: Float) {
+                    canvas.save()
+                    canvas.translate(18f,top)
+                    block.draw(canvas)
+                    canvas.restore()
+                }
+                drawBlock(heading,14f)
+                drawBlock(detail,20f+heading.height)
+                canvas.drawBitmap(source,null,android.graphics.Rect(0,header,width,header+imageHeight),Paint(Paint.FILTER_BITMAP_FLAG))
+                drawBlock(foot,header+imageHeight+10f)
                 check(output.compress(Bitmap.CompressFormat.PNG,100,stream))
-            } finally { output.recycle() }
+            } finally {
+                if (source !== original) source.recycle()
+                output.recycle()
+            }
         }
     }
 }
@@ -102,7 +118,7 @@ internal fun PdfExport(name: String, sections: List<ReportSection>) {
     }
 }
 
-private fun writeReport(out: OutputStream, title: String, entries: List<ReportSection>) {
+internal fun writeReport(out: OutputStream, title: String, entries: List<ReportSection>) {
     val doc = PdfDocument()
     var index = 0
     var page: PdfDocument.Page? = null

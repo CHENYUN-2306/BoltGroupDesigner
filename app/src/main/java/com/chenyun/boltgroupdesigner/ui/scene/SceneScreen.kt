@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.chenyun.boltgroupdesigner.domain.calculation.*
 import com.chenyun.boltgroupdesigner.domain.model.Vector3
@@ -132,7 +134,7 @@ fun SceneScreen(vm: DesignViewModel, onDetails: () -> Unit) {
                     onPick={ pick(it,false) },onZoom={ zoom=(zoom*it).coerceIn(.45,12.0) },
                     onPan={ px=(px+it.x*.0025).coerceIn(-2.0,2.0); py=(py+it.y*.0025).coerceIn(-2.0,2.0) })
             } else {
-                SceneCanvas(viewMesh,camera,style,values,critical,vm.selectedBolt,view,::pick) { pan, scale,multi ->
+                SceneCanvas(viewMesh,camera,style,values,critical,spatial,vm.selectedBolt,view,::pick) { pan, scale,multi ->
                     if (multi) {
                         zoom=(zoom*scale).coerceIn(.45,12.0)
                         px=(px+pan.x*.0025).coerceIn(-2.0,2.0)
@@ -144,8 +146,9 @@ fun SceneScreen(vm: DesignViewModel, onDetails: () -> Unit) {
                 }
                 Surface(color=MaterialTheme.colorScheme.surface.copy(alpha=.91f),
                     shape=MaterialTheme.shapes.medium,modifier=Modifier.align(Alignment.TopEnd).padding(6.dp)) {
-                    TextButton({ showOptions=true },Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp)) {
-                        Text("◇ ${ViewPreset.entries[preset].label}",style=MaterialTheme.typography.labelMedium)
+                    IconButton({ showOptions=true },
+                        Modifier.size(62.dp).semantics { contentDescription = "方向立方体，打开标准视角" }) {
+                        OrientationCube(camera,Modifier.size(58.dp))
                     }
                 }
             }
@@ -208,7 +211,10 @@ fun SceneScreen(vm: DesignViewModel, onDetails: () -> Unit) {
                 } else Text("编号、中心距、边距及分度圆随视图缩放。蓝箭头为输入合力的平面投影。")
                 val kind = if (planar) "layout" else "scene"
                 PngExport(figure,"BoltGroupDesigner_V1.4.0-$kind.png",draft.name,
-                    "M${assembly.dimensions.diameter} · ${geo.points.size} 栓 · ${draft.connection.label} · V1.4.0",
+                    "M${assembly.dimensions.diameter} · ${geo.points.size} 栓 · ${draft.connection.label} · V1.4.0" +
+                        (spatial?.input?.force?.let { f ->
+                            "\nFx/Fy/Fz  ${number(f.x/draft.forceUnit.factor)} / ${number(f.y/draft.forceUnit.factor)} / ${number(f.z/draft.forceUnit.factor)} ${draft.forceUnit.label}"
+                        } ?: ""),
                     if (planar) "二维工程图 · ${draft.lengthUnit.label}" else mode.label+" · "+(mode.metric?.unit ?: "")+
                         if (mode == DrawMode.Loads) " · ${draft.forceUnit.label} / ${draft.momentUnit.label}" else "")
             }
