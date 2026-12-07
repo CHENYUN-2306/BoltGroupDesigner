@@ -20,5 +20,6 @@ enum class Layout(val label: String) {
 }
 enum class Units(val label: String, val factor: Double) {
     Newton("N", 1.0), Kilonewton("kN", 1000.0),
-    NewtonMillimetre("N·mm", 1.0), NewtonMetre("N·m", 1000.0)
+    NewtonMillimetre("N·mm", 1.0), NewtonMetre("N·m", 1000.0),
+    Millimetre("mm", 1.0), Metre("m", 1000.0)
 }

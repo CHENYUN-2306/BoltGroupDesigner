@@ -13,6 +13,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.chenyun.boltgroupdesigner.graphics.DimensionRenderer.label
 import com.chenyun.boltgroupdesigner.ui.theme.*
+import com.chenyun.boltgroupdesigner.domain.validation.Field
 import kotlin.math.*
 
 internal fun DrawScope.arrow(start: Offset, end: Offset, color: Color) {
@@ -28,10 +29,10 @@ internal fun DrawScope.arrow(start: Offset, end: Offset, color: Color) {
 }
 
 @Composable
-fun ForceVectorCanvas() {
+fun ForceVectorCanvas(active: Field? = null) {
     val measurer = rememberTextMeasurer()
     Canvas(Modifier.fillMaxWidth().height(114.dp).semantics {
-        contentDescription = "三维坐标示意，正力沿正轴，正力矩遵循右手定则"
+        contentDescription = "三维坐标示意，正力沿正轴，正力矩遵循右手定则" + (active?.let { "，高亮 ${it.name}" } ?: "")
     }) {
         val origin = Offset(size.width * .48f, size.height * .62f)
         val endpoints = listOf(
@@ -39,8 +40,16 @@ fun ForceVectorCanvas() {
             Offset(size.width * .26f, size.height * .84f),
             Offset(size.width * .48f, size.height * .16f),
         )
-        val colors = listOf(Blue, Navy, Color(0xFFAA5800))
+        val selected = when (active) {
+            Field.Fx, Field.Mx -> 0
+            Field.Fy, Field.My -> 1
+            Field.Fz, Field.Mz -> 2
+            else -> -1
+        }
+        val colors = if (selected == -1) listOf(Blue, Navy, Color(0xFFAA5800))
+            else List(3) { if (it == selected) Blue else Divider }
         listOf("X · Fx / Mx", "Y · Fy / My", "Z · Fz / Mz").forEachIndexed { i, axis ->
+            if (i == selected) drawCircle(colors[i].copy(alpha = .16f), 12.dp.toPx(), endpoints[i])
             arrow(origin, endpoints[i], colors[i])
             val shift = if (i == 1) Offset(-62.dp.toPx(), -14.dp.toPx()) else Offset(4.dp.toPx(), -12.dp.toPx())
             label(measurer, axis, endpoints[i] + shift, colors[i])

@@ -20,6 +20,10 @@ object DraftCodec {
         put("useReference", d.useReference)
         put("forceUnit", d.forceUnit.name)
         put("momentUnit", d.momentUnit.name)
+        put("lengthUnit", d.lengthUnit.name)
+        put("referenceFrame", d.referenceFrame.name)
+        put("tensionAreaMode", d.tensionAreaMode.name)
+        put("confirmSameSection", d.confirmSameSection)
     }
 
     fun decode(json: JSONObject): DesignInput {
@@ -41,6 +45,10 @@ object DraftCodec {
             threaded = json.optBoolean("threaded"),
             customArea = json.optBoolean("customArea"),
             useReference = json.optBoolean("useReference"),
+            lengthUnit = if (json.optString("lengthUnit") == Units.Metre.name) Units.Metre else defaults.lengthUnit,
+            referenceFrame = ReferenceFrame.entries.firstOrNull { it.name == json.optString("referenceFrame") } ?: defaults.referenceFrame,
+            tensionAreaMode = TensionAreaMode.entries.firstOrNull { it.name == json.optString("tensionAreaMode") } ?: defaults.tensionAreaMode,
+            confirmSameSection = json.optBoolean("confirmSameSection"),
             forceUnit = if (json.optString("forceUnit") == Units.Newton.name) Units.Newton else defaults.forceUnit,
             momentUnit = if (json.optString("momentUnit") == Units.NewtonMillimetre.name) Units.NewtonMillimetre else defaults.momentUnit,
         )

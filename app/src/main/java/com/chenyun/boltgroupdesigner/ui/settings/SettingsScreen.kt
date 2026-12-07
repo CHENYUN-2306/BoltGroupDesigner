@@ -9,6 +9,7 @@ import com.chenyun.boltgroupdesigner.domain.model.Units
 import com.chenyun.boltgroupdesigner.domain.validation.DesignInput
 import com.chenyun.boltgroupdesigner.ui.components.*
 import com.chenyun.boltgroupdesigner.ui.design.DesignViewModel
+import com.chenyun.boltgroupdesigner.ui.design.LengthUnitChoice
 
 @Composable
 fun SettingsScreen(vm: DesignViewModel, history: () -> Unit) {
@@ -21,9 +22,10 @@ fun SettingsScreen(vm: DesignViewModel, history: () -> Unit) {
                 { vm.changeUnit(if (it == 0) Units.Newton else Units.Kilonewton) })
             Choice("力矩单位", listOf("N·mm", "N·m"), if (vm.draft.momentUnit == Units.NewtonMillimetre) 0 else 1,
                 { vm.changeUnit(if (it == 0) Units.NewtonMillimetre else Units.NewtonMetre) })
+            LengthUnitChoice(vm)
         }
         Panel {
-            KeyValue("版本", "V1.0.0")
+            KeyValue("版本", "V1.1.0")
             Text("草稿与已计算项目保存在本机。", style = MaterialTheme.typography.bodyMedium)
         }
     }

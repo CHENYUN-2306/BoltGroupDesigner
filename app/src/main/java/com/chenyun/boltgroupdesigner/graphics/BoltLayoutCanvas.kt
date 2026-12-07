@@ -21,13 +21,14 @@ import com.chenyun.boltgroupdesigner.ui.components.format
 import com.chenyun.boltgroupdesigner.ui.theme.*
 
 @Composable
-fun BoltLayoutCanvas(points: List<Point>, edge: Double, modifier: Modifier = Modifier, result: GroupResult? = null) {
+fun BoltLayoutCanvas(points: List<Point>, edge: Double, modifier: Modifier = Modifier, forces: List<BoltForce>? = null, criticalNumbers: List<Int> = emptyList()) {
     if (points.isEmpty()) {
         Text("输入有效几何参数后显示预览")
         return
     }
     val measurer = rememberTextMeasurer(cacheSize = 96)
     val centroid = BoltGroupCalculator.centroid(points)
+    val maximum = forces?.maxOfOrNull { it.magnitude } ?: 0.0
     Canvas(modifier.fillMaxWidth().semantics {
         contentDescription = "螺栓组图，${points.size} 个螺栓，形心 X ${format(centroid.x)}，Y ${format(centroid.y)} mm"
     }) {
@@ -64,15 +65,14 @@ fun BoltLayoutCanvas(points: List<Point>, edge: Double, modifier: Modifier = Mod
         val radius = (if (points.size > 36) 3 else 6).dp.toPx()
         points.forEachIndexed { i, p ->
             val at = screen(p)
-            val critical = result?.critical?.number == i + 1 && result.critical.magnitude > 0
+            val critical = i + 1 in criticalNumbers
             val color = if (critical) Danger else Navy
             drawCircle(Color.White, radius, at)
             drawCircle(color, radius, at, style = Stroke(1.5.dp.toPx()))
             if (points.size <= 36 || critical)
                 label(measurer, "${i + 1}", at + Offset(radius, -14.dp.toPx()), color)
-            val maximum = result?.critical?.magnitude ?: 0.0
-            if (result != null && maximum > 0) {
-                val v = result.bolts[i].resultant
+            if (forces != null && maximum > 0) {
+                val v = forces[i].resultant
                 val length = 26.dp.toPx()
                 val end = at + Offset((v.x / maximum * length).toFloat(), (-v.y / maximum * length).toFloat())
                 arrow(at, end, color)

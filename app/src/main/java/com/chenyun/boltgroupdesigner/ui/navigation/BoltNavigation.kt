@@ -66,7 +66,7 @@ fun BoltNavigation(vm: DesignViewModel) {
             popEnterTransition = { fadeIn(tween(130)) }, popExitTransition = { fadeOut(tween(100)) }) {
             composable(Menu.Home.name) {
                 HomeScreen(vm, { show(Menu.Design) }, { confirmNew = true }, {
-                    if (vm.draft.connection == Connection.Bearing) vm.step = 3
+                    if (vm.draft.connection != Connection.Friction) vm.step = 3
                     else vm.step = 0
                     show(Menu.Design)
                 }, { show(Menu.Reference) }, { nav.navigate("history") }, { show(Menu.Settings) })

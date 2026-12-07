@@ -18,7 +18,7 @@ import com.chenyun.boltgroupdesigner.ui.design.DesignViewModel
 fun HomeScreen(vm: DesignViewModel, design: () -> Unit, fresh: () -> Unit, quick: () -> Unit,
                reference: () -> Unit, history: () -> Unit, settings: () -> Unit) {
     val d = vm.draft
-    val geo = remember(d.layout, d.fields, d.custom) { geometry(d) }
+    val geo = remember(d.layout, d.fields, d.custom, d.lengthUnit) { geometry(d) }
     Page {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { Heading("螺栓组设计助手", "机械连接 · 工程设计与校核") }
@@ -28,7 +28,7 @@ fun HomeScreen(vm: DesignViewModel, design: () -> Unit, fresh: () -> Unit, quick
             Text(d.name, style = MaterialTheme.typography.titleLarge)
             Text("${d.layout.label} · ${MetricBolts.sizes[d.bolt].label} × ${geo.points.size} · ${MetricBolts.grades[d.grade]} 级",
                 style = MaterialTheme.typography.bodyLarge)
-            Text(vm.result?.status?.label ?: "待计算", style = MaterialTheme.typography.bodyMedium,
+            Text(vm.result?.status ?: "待计算", style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary)
         }
         Panel {

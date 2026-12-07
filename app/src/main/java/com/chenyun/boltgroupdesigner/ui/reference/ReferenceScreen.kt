@@ -4,7 +4,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.chenyun.boltgroupdesigner.data.standards.MetricBolts
-import com.chenyun.boltgroupdesigner.domain.calculation.BoltGroupCalculator
+import com.chenyun.boltgroupdesigner.domain.calculation.SpatialBoltGroupCalculator
 import com.chenyun.boltgroupdesigner.ui.components.*
 
 @Composable
@@ -19,12 +19,14 @@ fun ReferenceScreen() {
                 MetricBolts.sizes.forEach { KeyValue(it.label, "${format(it.pitch)} mm") }
             }
             1 -> Panel {
-                Text(BoltGroupCalculator.MODEL)
+                Text(SpatialBoltGroupCalculator.MODEL)
                 Text("J = Σ(Xᵢ² + Yᵢ²) · 单位 mm²")
                 Text("Vd = (Fx/n, Fy/n)")
                 Text("Vtᵢ = (−Mz·Yᵢ/J, Mz·Xᵢ/J)")
                 Text("τᵢ = |Vd + Vtᵢ| / A剪")
-                Text("Mz（形心）= Mz（参考点）+ ex·Fy − ey·Fx")
+                Text("Mc = M + e × F，统一换算至形心。")
+                Text("Ni = Fz/n + aXi + bYi；[Iy Ixy; Ixy Ix] · (a, b) = (−Myc, Mxc)。")
+                Text("压向结果表示支承反力需求。拉向结果可用于名义拉应力和理想化拉剪指标。")
                 Text("光杆面积 A = πd²/4。近似螺纹拉伸应力面积 As = π(d − 0.9382P)²/4。")
             }
             else -> Panel {

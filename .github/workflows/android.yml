@@ -1,4 +1,4 @@
-name: Android V1.0.0
+name: Android V1.1.0
 on:
   push:
   pull_request:
@@ -30,11 +30,11 @@ jobs:
           set -o pipefail
           "$bolt_sdkmanager" --sdk_root="$bolt_sdk" 'platforms;android-35' 'build-tools;35.0.0'
       - run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
-      - run: cp app/build/outputs/apk/debug/app-debug.apk BoltGroupDesigner-V1.0.0.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk BoltGroupDesigner-V1.1.0.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: BoltGroupDesigner-V1.0.0
-          path: BoltGroupDesigner-V1.0.0.apk
+          name: BoltGroupDesigner-V1.1.0
+          path: BoltGroupDesigner-V1.1.0.apk
       - name: Enable emulator hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
