@@ -16,6 +16,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.chenyun.boltgroupdesigner.domain.calculation.*
 import com.chenyun.boltgroupdesigner.domain.model.Units
+import com.chenyun.boltgroupdesigner.domain.model.Connection
+import com.chenyun.boltgroupdesigner.domain.validation.JointInputReader
+import com.chenyun.boltgroupdesigner.graphics.JointSectionCanvas
+import com.chenyun.boltgroupdesigner.graphics.PreloadCurve
 import com.chenyun.boltgroupdesigner.domain.validation.DesignInput
 import com.chenyun.boltgroupdesigner.domain.validation.geometry
 import com.chenyun.boltgroupdesigner.graphics.SpatialDistributionCanvas
@@ -27,6 +31,8 @@ import com.chenyun.boltgroupdesigner.ui.design.LoadTrace
 fun ResultScreen(vm: DesignViewModel, edit: () -> Unit) {
     val result = vm.result
     val draft = vm.draft
+    val engineering = vm.jointResult
+    val assembly = remember(draft) { vm.boltDimensions(draft)?.let { JointInputReader(draft).assembly(it) } }
     var selected by rememberSaveable { mutableIntStateOf(1) }
     if (result == null) {
         Page {
@@ -47,7 +53,7 @@ fun ResultScreen(vm: DesignViewModel, edit: () -> Unit) {
     }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { Heading(draft.name) }
-        val tabs = listOf("计算概览", "受力图形", "螺栓明细", "计算过程")
+        val tabs = listOf("综合概览", "失效模式", "受力图形", "螺栓明细", "计算过程")
         Row(Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             tabs.forEachIndexed { i, label ->
@@ -64,22 +70,37 @@ fun ResultScreen(vm: DesignViewModel, edit: () -> Unit) {
             }
         }
         when (vm.resultTab) {
-            0 -> Page(Modifier.weight(1f)) { Overview(result, draft) }
+            0 -> Page(Modifier.weight(1f)) {
+                Overview(result, draft)
+                engineering?.let { ComprehensiveSummary(it,draft.forceUnit,draft.momentUnit) }
+            }
             1 -> Page(Modifier.weight(1f)) {
+                engineering?.let { FailureCards(it,assembly,draft.lengthUnit) }
+            }
+            2 -> Page(Modifier.weight(1f)) {
                 if (!result.balanced) Panel { FailedBalance(result) }
                 else Panel {
                     var view by rememberSaveable { mutableIntStateOf(0) }
-                    Choice("图形", listOf("三维载荷分布", "平面剪力图"), view, { view = it })
+                    Choice("图形", listOf("三维载荷分布", "平面剪力图", "连接剖面", "预紧曲线"), view, { view = it })
                     val edge = geometry(draft).edge
                     key(view) {
-                        SpatialDistributionCanvas(result, edge, planar = view == 1, selected = selected) {
-                            selected = it
-                            vm.resultTab = 2
+                        when (view) {
+                            0, 1 -> {
+                                if (draft.connection == Connection.Friction || draft.joint.preloadEnabled)
+                                    Text("V1.1 线性需求参考图。实际夹紧、螺栓总轴向力与滑移请查看综合校核。")
+                                SpatialDistributionCanvas(result, edge, planar = view == 1, selected = selected) {
+                                    selected = it
+                                    vm.resultTab = 3
+                                }
+                            }
+                            2 -> assembly?.let { JointSectionCanvas(it,engineering,draft.lengthUnit) }
+                            else -> if (engineering?.operatingContact != null) PreloadCurve(engineering,draft.forceUnit)
+                                else Text("只有已验证的单螺栓理想同轴工况可显示预紧曲线。")
                         }
                     }
                 }
             }
-            2 -> Page(Modifier.weight(1f)) {
+            3 -> Page(Modifier.weight(1f)) {
                 if (!result.balanced) Panel { FailedBalance(result) }
                 else {
                     var sort by rememberSaveable { mutableIntStateOf(0) }
@@ -97,13 +118,17 @@ fun ResultScreen(vm: DesignViewModel, edit: () -> Unit) {
                             TextButton({ selected = ordered[index + 1].number }, enabled = index < ordered.lastIndex) { Text("下一栓") }
                         }
                     }
+                    if (draft.connection == Connection.Friction || draft.joint.preloadEnabled)
+                        Panel { Text("线性分配需求参考。实际预紧与摩擦强度以失效模式校核为准。") }
                     BoltDetail(ordered[index], draft)
                 }
             }
             else -> Page(Modifier.weight(1f)) {
                 val bolt = result.bolts.firstOrNull { it.number == selected } ?: result.bolts.first()
                 val precision = LocalPrecision.current
-                val report = calculationReport(result, draft, bolt) { format(it, precision) }
+                val fmt: (Double) -> String = { format(it,precision) }
+                val report = calculationReport(result, draft, bolt, fmt) +
+                    (engineering?.let { jointTrace(it,fmt) } ?: emptyList())
                 val context = LocalContext.current
                 var copied by remember { mutableStateOf(false) }
                 Panel {
@@ -142,6 +167,7 @@ private fun FailedBalance(result: SpatialResult) {
 @Composable
 private fun Overview(result: SpatialResult, draft: DesignInput) {
     val geometry = result.trace.geometry
+    val legacyCheck = draft.connection != Connection.Friction && !draft.joint.preloadEnabled
     Panel {
         Text(result.status, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
         KeyValue("螺栓数量", result.bolts.size.toString())
@@ -149,7 +175,7 @@ private fun Overview(result: SpatialResult, draft: DesignInput) {
         KeyValue("模型适用性", if (!result.balanced) "模型不适用" else if (result.hasCompression) "仅线性分布" else "理想化载荷分配")
         val shear = result.peak { it.stress.getValue(StressKind.Shear).stress }
         val shearCheck = result.bolts.first().stress.getValue(StressKind.Shear)
-        if (result.balanced && shear != null) {
+        if (legacyCheck && result.balanced && shear != null) {
             val limit = shearCheck.allowable
             KeyValue("基础剪应力校核", when {
                 limit == null -> "仅计算载荷与名义应力"
@@ -172,7 +198,7 @@ private fun Overview(result: SpatialResult, draft: DesignInput) {
             KeyValue("最大利用率位置", utilization?.let { "${number(it.value * 100)}% · ${boltNumbers(it)}" } ?: "—")
         }
     }
-    if (result.balanced && !result.unloaded) Panel {
+    if (legacyCheck && result.balanced && !result.unloaded) Panel {
         StressKind.entries.forEach { kind ->
             val peak = result.peak { it.stress.getValue(kind).stress }
             val check = peak?.let { p -> result.bolts.first { it.number == p.numbers.first() }.stress.getValue(kind) }

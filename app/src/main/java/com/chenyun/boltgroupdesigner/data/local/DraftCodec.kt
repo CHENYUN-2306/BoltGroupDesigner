@@ -1,6 +1,7 @@
 package com.chenyun.boltgroupdesigner.data.local
 
 import com.chenyun.boltgroupdesigner.data.standards.MetricBolts
+import com.chenyun.boltgroupdesigner.domain.calculation.PreloadMode
 import com.chenyun.boltgroupdesigner.domain.model.*
 import com.chenyun.boltgroupdesigner.domain.validation.*
 import org.json.JSONArray
@@ -24,6 +25,19 @@ object DraftCodec {
         put("referenceFrame", d.referenceFrame.name)
         put("tensionAreaMode", d.tensionAreaMode.name)
         put("confirmSameSection", d.confirmSameSection)
+        put("schema", 2)
+        put("joint", JSONObject().apply {
+            put("values", JSONObject(d.joint.values.mapKeys { it.key.name }))
+            put("layers", JSONArray(d.joint.layers.map { JSONObject(it.mapKeys { entry -> entry.key.name }) }))
+            put("end", d.joint.end.name)
+            put("preloadEnabled", d.joint.preloadEnabled)
+            put("preloadMode", d.joint.preloadMode.name)
+            put("memberModel", d.joint.memberModel.name)
+            put("equalPlanes", d.joint.equalPlanes)
+            put("coaxial", d.joint.coaxial)
+            put("customBolt", d.joint.customBolt)
+            put("pitchIndex", d.joint.pitchIndex)
+        })
     }
 
     fun decode(json: JSONObject): DesignInput {
@@ -49,8 +63,36 @@ object DraftCodec {
             referenceFrame = ReferenceFrame.entries.firstOrNull { it.name == json.optString("referenceFrame") } ?: defaults.referenceFrame,
             tensionAreaMode = TensionAreaMode.entries.firstOrNull { it.name == json.optString("tensionAreaMode") } ?: defaults.tensionAreaMode,
             confirmSameSection = json.optBoolean("confirmSameSection"),
+            joint = decodeJoint(json.optJSONObject("joint")),
             forceUnit = if (json.optString("forceUnit") == Units.Newton.name) Units.Newton else defaults.forceUnit,
             momentUnit = if (json.optString("momentUnit") == Units.NewtonMillimetre.name) Units.NewtonMillimetre else defaults.momentUnit,
+        )
+    }
+
+    private fun decodeJoint(json: JSONObject?): JointDraft {
+        if (json == null) return JointDraft()
+        val defaults = JointDraft()
+        val fields = json.optJSONObject("values")
+        val layers = json.optJSONArray("layers")
+        return JointDraft(
+            values = JointField.entries.mapNotNull { key ->
+                if (fields?.has(key.name) == true) key to fields.optString(key.name) else null
+            }.toMap(),
+            layers = (0 until (layers?.length() ?: 0).coerceAtMost(20)).mapNotNull { i ->
+                layers?.optJSONObject(i)?.let { layer ->
+                    LayerField.entries.mapNotNull { key ->
+                        if (layer.has(key.name)) key to layer.optString(key.name) else null
+                    }.toMap()
+                }
+            },
+            end = FastenerEnd.entries.firstOrNull { it.name == json.optString("end") } ?: defaults.end,
+            preloadEnabled = json.optBoolean("preloadEnabled"),
+            preloadMode = PreloadMode.entries.firstOrNull { it.name == json.optString("preloadMode") } ?: defaults.preloadMode,
+            memberModel = MemberModel.entries.firstOrNull { it.name == json.optString("memberModel") } ?: defaults.memberModel,
+            equalPlanes = json.optBoolean("equalPlanes"),
+            coaxial = json.optBoolean("coaxial"),
+            customBolt = json.optBoolean("customBolt"),
+            pitchIndex = json.optInt("pitchIndex", 0).coerceAtLeast(0),
         )
     }
 }

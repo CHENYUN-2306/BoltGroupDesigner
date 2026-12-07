@@ -32,7 +32,7 @@ fun SettingsScreen(vm: DesignViewModel, history: () -> Unit, projects: () -> Uni
         }
         Panel {
             Text("关于软件", style = MaterialTheme.typography.titleMedium)
-            KeyValue("版本", "V1.1.0")
+            KeyValue("版本", "V1.3.0")
             Text("离线分析螺栓组的理想化载荷需求与名义应力。草稿和项目保存在本机。")
         }
     }

@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.*
-import com.chenyun.boltgroupdesigner.domain.model.Connection
 import com.chenyun.boltgroupdesigner.ui.design.*
 import com.chenyun.boltgroupdesigner.ui.home.HomeScreen
 import com.chenyun.boltgroupdesigner.ui.reference.ReferenceScreen
@@ -66,8 +65,7 @@ fun BoltNavigation(vm: DesignViewModel) {
             popEnterTransition = { fadeIn(tween(130)) }, popExitTransition = { fadeOut(tween(100)) }) {
             composable(Menu.Home.name) {
                 HomeScreen(vm, { show(Menu.Design) }, { confirmNew = true }, {
-                    if (vm.draft.connection != Connection.Friction) vm.step = 3
-                    else vm.step = 0
+                    vm.step = 5
                     show(Menu.Design)
                 }, { show(Menu.Reference) }, { nav.navigate("history") }, { show(Menu.Settings) })
             }

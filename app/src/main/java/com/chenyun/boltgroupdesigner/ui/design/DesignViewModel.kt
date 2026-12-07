@@ -9,6 +9,10 @@ import androidx.lifecycle.viewModelScope
 import com.chenyun.boltgroupdesigner.data.local.*
 import com.chenyun.boltgroupdesigner.data.repository.StoredProject
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collect
 import com.chenyun.boltgroupdesigner.data.repository.ProjectRepository
 import com.chenyun.boltgroupdesigner.data.standards.MetricBolts
@@ -26,6 +30,11 @@ class DesignViewModel(application: Application) : AndroidViewModel(application) 
     var step by mutableStateOf(0)
     var result by mutableStateOf<SpatialResult?>(null)
         private set
+    var jointResult by mutableStateOf<JointResult?>(null)
+        private set
+    var busy by mutableStateOf(false)
+        private set
+    private var computation: Job? = null
     var failure by mutableStateOf<String?>(null)
         private set
     private val settingsStore = SettingsStore(application)
@@ -40,8 +49,10 @@ class DesignViewModel(application: Application) : AndroidViewModel(application) 
 
     fun update(value: DesignInput) {
         if (value == draft) return
+        cancelCalculation()
         draft = value
         repository.saveDraft(value)
+        jointResult = null
         result = null
         failure = null
     }
@@ -78,20 +89,29 @@ class DesignViewModel(application: Application) : AndroidViewModel(application) 
     fun begin(value: DesignInput = DesignInput().withUnit(settings.force).withUnit(settings.moment).withUnit(settings.length)) {
         update(value)
         step = 0
+        cancelCalculation()
         result = null
+        jointResult = null
         failure = null
     }
 
-    fun sectionInputs(): SectionInputs {
+    fun boltDimensions(d: DesignInput = draft): BoltDimensions? {
+        val spec = MetricBolts.sizes[d.bolt]
+        val pitch = MetricBolts.pitches(spec).getOrNull(d.joint.pitchIndex) ?: spec.pitch
+        return JointInputReader(d).dimensions(BoltDimensions(spec.diameter.toDouble(), pitch))
+    }
+
+    fun sectionInputs(draft: DesignInput = this.draft): SectionInputs {
         val reader = InputReader(draft)
-        val bolt = MetricBolts.sizes[draft.bolt]
+        val bolt = boltDimensions(draft)
+        if (bolt == null) reader.errors["bolt"] = "请补全自定义直径、螺距及来源。"
         val area = if (draft.customArea || draft.threaded) {
             if (draft[Field.Source].isBlank()) reader.errors[Field.Source.name] = "请填写有效剪切面积的依据"
             reader.number(Field.Area, 1e-6, 1e6)
-        } else bolt.shankArea
+        } else bolt?.shankArea
         val tension = when (draft.tensionAreaMode) {
-            TensionAreaMode.Shank -> bolt.shankArea
-            TensionAreaMode.Thread -> bolt.tensileArea
+            TensionAreaMode.Shank -> bolt?.shankArea
+            TensionAreaMode.Thread -> bolt?.tensionArea
             TensionAreaMode.Custom -> {
                 if (draft[Field.TensionSource].isBlank()) reader.errors[Field.TensionSource.name] = "请填写有效拉伸面积的依据"
                 reader.number(Field.TensionArea, 1e-6, 1e6)
@@ -111,36 +131,61 @@ class DesignViewModel(application: Application) : AndroidViewModel(application) 
     }
 
 
-    fun calculate(): Boolean {
+    fun cancelCalculation() {
+        computation?.cancel()
+        computation = null
+        busy = false
+    }
+
+    fun storeDraft() { repository.saveDraft(draft) }
+
+    fun calculate(onComplete: () -> Unit) {
+        if (busy) return
         result = null
-        val layout = geometry(draft)
-        val load = spatialLoads(draft)
-        val (sections, allowable, errors) = sectionInputs()
+        jointResult = null
+        failure = null
+        val snapshot = draft
+        val layout = geometry(snapshot)
+        val load = spatialLoads(snapshot)
+        val (sections, allowable, errors) = sectionInputs(snapshot)
+        val dimensions = boltDimensions(snapshot)
         val problem = when {
-            draft.connection == Connection.Friction -> 0 to "预紧摩擦型连接分析将在后续版本提供"
             layout.errors.isNotEmpty() -> 1 to "请修正几何输入"
-            errors.isNotEmpty() || sections == null -> 2 to "请修正螺栓参数"
-            load.load == null -> 3 to "请修正载荷输入"
+            errors.isNotEmpty() || sections == null || dimensions == null -> 2 to "请修正螺栓参数"
+            load.load == null -> 5 to "请修正载荷输入"
             else -> null
         }
         if (problem != null) {
             step = problem.first
             failure = problem.second
-            return false
+            return
         }
-        return runCatching {
-            val calculated = SpatialBoltGroupCalculator.calculate(layout.points, requireNotNull(load.load), requireNotNull(sections), allowable)
-            result = calculated
-            if (calculated.balanced) {
-                repository.save(StoredProject.create(draft, calculated.status), history = true)
-                history = repository.projects(true)
+        busy = true
+        computation = viewModelScope.launch {
+            try {
+                val (spatial, comprehensive) = withContext(Dispatchers.Default) {
+                    val section = requireNotNull(sections)
+                    val result = SpatialBoltGroupCalculator.calculate(layout.points, requireNotNull(load.load), section, allowable)
+                    result to DesignCheckEngine.evaluate(
+                        JointInputReader(snapshot).design(layout, requireNotNull(dimensions), section, allowable), result)
+                }
+                result = spatial
+                jointResult = comprehensive
+                if (spatial.balanced) {
+                    repository.save(StoredProject.create(snapshot, comprehensive.status), history = true)
+                    history = repository.projects(true)
+                }
+                resultTab = 0
+                onComplete()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (invalid: IllegalArgumentException) {
+                failure = invalid.message ?: "计算输入无效"
+            } catch (invalid: IllegalStateException) {
+                failure = invalid.message ?: "计算未完成"
+            } finally {
+                busy = false
             }
-            resultTab = 0
-            failure = null
-            true
-        }.getOrElse {
-            failure = it.message ?: "计算失败"
-            false
         }
     }
 }

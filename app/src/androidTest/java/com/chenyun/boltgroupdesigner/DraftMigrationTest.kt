@@ -30,4 +30,16 @@ class DraftMigrationTest {
             .withUnit(Units.Metre)
         assertEquals(upgraded, DraftCodec.decode(DraftCodec.encode(upgraded)))
     }
+    @Test fun migratesLegacyDraftWithoutInventingAssemblyValues() {
+        val legacy = DraftCodec.decode(JSONObject("""{"name":"原项目","bolt":5,"fields":{"Fz":"2.5"}}"""))
+        assertEquals("原项目",legacy.name)
+        assertEquals("2.5",legacy[Field.Fz])
+        assertTrue(legacy.joint.values.isEmpty())
+        assertTrue(legacy.joint.layers.isEmpty())
+        val advanced = legacy.copy(joint = legacy.joint.copy(
+            preloadEnabled = true, end = FastenerEnd.Tapped, pitchIndex = 1,
+            layers = listOf(mapOf(LayerField.Thickness to "16", LayerField.Material to "Q355 / 用户提供"))
+        ).with(JointField.Total,"50"))
+        assertEquals(advanced,DraftCodec.decode(DraftCodec.encode(advanced)))
+    }
 }

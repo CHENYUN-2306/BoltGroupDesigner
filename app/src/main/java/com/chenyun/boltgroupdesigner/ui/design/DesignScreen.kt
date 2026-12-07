@@ -16,7 +16,7 @@ import com.chenyun.boltgroupdesigner.domain.validation.*
 import com.chenyun.boltgroupdesigner.graphics.*
 import com.chenyun.boltgroupdesigner.ui.components.*
 
-private val titles = listOf("连接形式", "几何布置", "螺栓参数", "空间载荷", "计算确认")
+private val titles = listOf("连接形式", "螺栓组布置", "螺栓及材料", "连接板及装配", "预紧力及刚度", "空间载荷", "计算确认")
 
 @Composable
 fun DesignScreen(vm: DesignViewModel, onResult: () -> Unit) {
@@ -24,40 +24,47 @@ fun DesignScreen(vm: DesignViewModel, onResult: () -> Unit) {
     val step = vm.step
     val geometry = remember(d.layout, d.fields, d.custom, d.lengthUnit) { geometry(d) }
     val spec = MetricBolts.sizes[d.bolt]
+    val dimensions = vm.boltDimensions()
+    var saved by remember { mutableStateOf(false) }
     val (sections, allowable, sectionErrors) = vm.sectionInputs()
     val load = spatialLoads(d)
     val stepValid = when (step) {
-        0 -> d.connection != Connection.Friction && d.name.isNotBlank()
+        0 -> d.name.isNotBlank()
         1 -> geometry.errors.isEmpty()
         2 -> sectionErrors.isEmpty()
-        3 -> load.errors.isEmpty()
+        5 -> load.errors.isEmpty()
         else -> true
     }
-    BackHandler(step > 0) { vm.step-- }
+    BackHandler(step > 0 || vm.busy) { if (vm.busy) vm.cancelCalculation() else vm.step-- }
 
     Column(Modifier.fillMaxSize()) {
         key(step) {
             Page(Modifier.weight(1f)) {
-                Heading(titles[step], "步骤 ${step + 1}/5")
-                LinearProgressIndicator(progress = { (step + 1) / 5f }, modifier = Modifier.fillMaxWidth())
+                Heading(titles[step], "步骤 ${step + 1}/7")
+                LinearProgressIndicator(progress = { (step + 1) / 7f }, modifier = Modifier.fillMaxWidth())
+                TextButton(onClick = { vm.storeDraft(); saved = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(if (saved) "草稿已保存" else "保存草稿")
+                }
+                LaunchedEffect(d, step) { saved = false }
                 vm.failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 when (step) {
                     0 -> Panel {
                         Input("项目名称", d.name, { vm.update(d.copy(name = it)) },
                             if (d.name.isBlank()) "请输入项目名称" else null, numeric = false)
-                        Choice("连接类型", Connection.entries.map {
-                            if (it != Connection.Friction) it.label else "${it.label}（后续版本）"
-                        }, d.connection.ordinal, { vm.update(d.copy(connection = Connection.entries[it])) })
-                        Text(if (d.connection != Connection.Friction)
-                            "本版计算六分量载荷下的弹性剪力分配与双向线性轴向支承需求。"
-                        else "该连接类型留待后续版本实现。", style = MaterialTheme.typography.bodyLarge)
+                        Choice("传力方式", Connection.entries.map { it.label }, d.connection.ordinal,
+                            { vm.update(d.copy(connection = Connection.entries[it])) })
+                        Choice("螺纹连接", FastenerEnd.entries.map { it.label }, d.joint.end.ordinal,
+                            { vm.update(d.copy(joint = d.joint.copy(end = FastenerEnd.entries[it]))) })
+                        Text(if (d.connection == Connection.Friction)
+                            "滑移前由有效摩擦面传力。超过滑移容量后停止摩擦型强度结论。"
+                        else "保留六分量载荷需求分配。预紧接触可用于满足条件的单螺栓同轴连接。")
                     }
                     1 -> {
                         Panel {
                             Choice("布置类型", Layout.entries.map { it.label }, d.layout.ordinal,
                                 { vm.update(d.copy(layout = Layout.entries[it])) })
                             BoltLayoutCanvas(geometry.points, geometry.edge, Modifier.height(172.dp), lengthUnit = d.lengthUnit)
-                            geometryWarnings(geometry, spec.diameter.toDouble()).forEach {
+                            geometryWarnings(geometry, (dimensions?.diameter ?: spec.diameter.toDouble())).forEach {
                                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                             }
                             Text("板轮廓为坐标包络加边距的示意，轴线交点 C 为形心。",
@@ -97,12 +104,29 @@ fun DesignScreen(vm: DesignViewModel, onResult: () -> Unit) {
                         }
                     }
                     2 -> Panel {
-                        Choice("螺栓规格", MetricBolts.sizes.map { it.label }, d.bolt, { vm.update(d.copy(bolt = it)) })
+                        Choice("规格来源", listOf("本地螺距表", "用户自定义"), if (d.joint.customBolt) 1 else 0,
+                            { vm.update(d.copy(joint = d.joint.copy(customBolt = it == 1))) })
+                        if (d.joint.customBolt) {
+                            JointInput(vm, JointField.BoltDiameter)
+                            JointInput(vm, JointField.Pitch)
+                            JointInput(vm, JointField.BoltSource)
+                            sectionErrors["bolt"]?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        } else {
+                            Choice("螺栓规格", MetricBolts.sizes.map { it.label }, d.bolt,
+                                { vm.update(d.copy(bolt = it, joint = d.joint.copy(pitchIndex = 0))) })
+                            val pitches = MetricBolts.pitches(spec)
+                            Choice("螺距", pitches.mapIndexed { i, p -> "${if (i == 0) "粗牙" else "细牙"} ${number(p)} mm" },
+                                d.joint.pitchIndex.coerceIn(pitches.indices), { vm.update(d.copy(joint = d.joint.copy(pitchIndex = it))) })
+                        }
                         Choice("性能等级", MetricBolts.grades, d.grade, { vm.update(d.copy(grade = it)) })
-                        KeyValue("公称直径 d", "${spec.diameter} mm")
-                        KeyValue("粗牙螺距 P", "${number(spec.pitch)} mm")
-                        KeyValue("公称杆部面积 A", "${number(spec.shankArea)} mm²")
-                        KeyValue("近似螺纹拉伸应力面积 As", "${number(spec.tensileArea)} mm²")
+                        JointInput(vm, JointField.BoltMaterial)
+                        JointInput(vm, JointField.NutMaterial)
+                        dimensions?.let {
+                            KeyValue("公称直径 d", "${number(it.diameter)} mm")
+                            KeyValue("螺距 P", "${number(it.pitch)} mm")
+                            KeyValue("公称杆部面积 A", "${number(it.shankArea)} mm²")
+                            KeyValue("近似螺纹拉伸应力面积 As", "${number(it.tensionArea)} mm²")
+                        }
                         Text("As 用于表示近似螺纹拉伸应力面积。螺纹截面须填写有来源的有效剪切面积。性能等级仅作记录。",
                             style = MaterialTheme.typography.bodyMedium)
                         Choice("剪切面位置", listOf("光杆截面", "螺纹截面"), if (d.threaded) 1 else 0,
@@ -129,7 +153,9 @@ fun DesignScreen(vm: DesignViewModel, onResult: () -> Unit) {
                         DesignField(vm, Field.Allowable, sectionErrors)
                         DesignField(vm, Field.AllowableEquivalent, sectionErrors)
                     }
-                    3 -> SpatialLoadEditor(vm, geometry, load)
+                    3 -> AssemblyEditor(vm)
+                    4 -> PreloadEditor(vm)
+                    5 -> SpatialLoadEditor(vm, geometry, load)
                     else -> {
                         Panel {
                             KeyValue("项目", d.name)
@@ -146,7 +172,9 @@ fun DesignScreen(vm: DesignViewModel, onResult: () -> Unit) {
                             if (d.layout == Layout.Custom) d.custom.forEachIndexed { i, p ->
                                 KeyValue("螺栓 ${i + 1}（${d.lengthUnit.label}）", "(${p.x}, ${p.y})")
                             }
-                            KeyValue("螺栓", "${spec.label} · ${MetricBolts.grades[d.grade]}")
+                            KeyValue("螺栓", "M${number(dimensions?.diameter ?: spec.diameter.toDouble())} · ${MetricBolts.grades[d.grade]}")
+                            KeyValue("连接板", "${d.joint.layers.size} 层")
+                            KeyValue("螺纹连接", d.joint.end.label)
                             KeyValue("剪切面", if (d.threaded) "螺纹截面" else "光杆截面")
                             KeyValue("有效剪切面积", sections?.let { "${number(it.shearArea)} mm²" } ?: "待填写")
                             KeyValue("剪切面积依据", sections?.shearSource ?: "待填写")
@@ -166,12 +194,12 @@ fun DesignScreen(vm: DesignViewModel, onResult: () -> Unit) {
         Surface(color = MaterialTheme.colorScheme.background) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (step > 0) OutlinedButton(onClick = { vm.step-- },
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("上一步") }
+                if (step > 0) OutlinedButton(onClick = { if (vm.busy) vm.cancelCalculation() else vm.step-- },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(if (vm.busy) "取消计算" else "上一步") }
                 Button(onClick = {
-                    if (step < 4) vm.step++ else if (vm.calculate()) onResult()
-                }, enabled = stepValid, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                    Text(if (step < 4) "下一步" else "开始计算")
+                    if (step < 6) vm.step++ else vm.calculate(onResult)
+                }, enabled = stepValid && !vm.busy, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Text(if (vm.busy) "计算中…" else if (step < 6) "下一步" else "开始计算")
                 }
             }
         }

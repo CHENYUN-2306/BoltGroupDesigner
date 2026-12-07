@@ -1,4 +1,4 @@
-name: Android V1.1.0
+name: Android V1.3.0
 on:
   push:
   pull_request:
@@ -35,17 +35,17 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: BoltGroupDesigner-v1.1.0-reports
+          name: BoltGroupDesigner-v1.3.0-reports
           retention-days: 30
           path: |
             app/build/reports/tests/testDebugUnitTest/
             app/build/reports/lint-results-debug.*
             app/build/test-results/testDebugUnitTest/
-      - run: cp app/build/outputs/apk/debug/app-debug.apk BoltGroupDesigner-v1.1.0-debug.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk BoltGroupDesigner-v1.3.0-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: BoltGroupDesigner-v1.1.0
-          path: BoltGroupDesigner-v1.1.0-debug.apk
+          name: BoltGroupDesigner-v1.3.0
+          path: BoltGroupDesigner-v1.3.0-debug.apk
           retention-days: 30
       - name: Enable emulator hardware acceleration
         run: |
@@ -60,23 +60,23 @@ jobs:
           script: ./gradlew :app:connectedDebugAndroidTest
   release:
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish-v1.1.0]')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'feat: upgrade to v1.3.0 preload stiffness and engineering strength checks')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: BoltGroupDesigner-v1.1.0
+          name: BoltGroupDesigner-v1.3.0
       - name: Publish APK as a direct download
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=v1.1.0-complete
+          tag=v1.3.0
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             tag="$tag-r$GITHUB_RUN_NUMBER"
           fi
-          gh release create "$tag" BoltGroupDesigner-v1.1.0-debug.apk \
+          gh release create "$tag" BoltGroupDesigner-v1.3.0-debug.apk \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title 'BoltGroupDesigner V1.1.0 补全构建' \
-            --notes 'V1.1.0，versionCode 2。包含两份完整指令的补全功能，使用 Android 调试签名。'
+            --title 'BoltGroupDesigner V1.3.0' \
+            --notes 'V1.3.0，versionCode 4。包含预紧力、连接刚度与多模式校核，使用 Android 调试签名。'

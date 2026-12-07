@@ -10,17 +10,24 @@ class DesignJourneyTest {
 
     @Test fun defaultProjectCanBeCalculated() {
         compose.onNodeWithText("开始螺栓组设计").performScrollTo().performClick()
-        repeat(4) { compose.onNodeWithText("下一步").performClick() }
+        repeat(6) { compose.onNodeWithText("下一步").performClick() }
         compose.onNodeWithText("开始计算").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("无载荷").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("无载荷").assertIsDisplayed()
         compose.onNodeWithText("螺栓明细").performClick()
         compose.onAllNodesWithText("合成剪力大小").onFirst().performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("设计").performClick()
         compose.onNodeWithText("上一步").performClick()
         compose.onNodeWithTag("field-Fz").performScrollTo().performTextReplacement("2")
+        compose.onNodeWithText("结果", substring = false).performClick()
+        compose.onNodeWithText("未计算").assertIsDisplayed()
+        compose.onNodeWithText("设计").performClick()
         compose.onNodeWithText("下一步").performClick()
         compose.onNodeWithText("开始计算").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("六分量分布已完成").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("六分量分布已完成").assertIsDisplayed()
+        compose.onNodeWithText("失效模式").performClick()
+        compose.onNodeWithText("接触面分离").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("计算过程").performClick()
         compose.onNodeWithText("复制为文本").assertIsDisplayed()
         compose.onNodeWithText("受力图形").performClick()

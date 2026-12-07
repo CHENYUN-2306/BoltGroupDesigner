@@ -50,7 +50,7 @@ class ProjectRepository(context: Context) {
 data class StoredProject(val id: String, val draft: DesignInput, val engine: String = "",
     val applicability: String = "") {
     companion object {
-        const val ENGINE = "1.1.0-spatial"
+        const val ENGINE = "1.3.0-joint"
         fun create(draft: DesignInput, applicability: String = "") = StoredProject(
             UUID.randomUUID().toString(), draft, if (applicability.isBlank()) "" else ENGINE, applicability)
     }

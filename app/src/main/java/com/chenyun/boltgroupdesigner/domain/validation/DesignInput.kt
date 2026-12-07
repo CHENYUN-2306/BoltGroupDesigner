@@ -42,6 +42,7 @@ data class DesignInput(
     val referenceFrame: ReferenceFrame = ReferenceFrame.Global,
     val tensionAreaMode: TensionAreaMode = TensionAreaMode.Thread,
     val confirmSameSection: Boolean = false,
+    val joint: JointDraft = JointDraft(),
 ) {
     operator fun get(field: Field) = fields[field] ?: field.initial
     fun with(field: Field, value: String) = copy(fields = fields + (field to value))
@@ -64,9 +65,9 @@ data class DesignInput(
         }
         val updated = active.fold(this) { draft, field -> draft.with(field, convert(draft[field])) }
         return when (unit) {
-            Units.Newton, Units.Kilonewton -> updated.copy(forceUnit = unit)
-            Units.NewtonMillimetre, Units.NewtonMetre -> updated.copy(momentUnit = unit)
-            Units.Millimetre, Units.Metre -> updated.copy(lengthUnit = unit,
+            Units.Newton, Units.Kilonewton -> updated.copy(forceUnit = unit, joint = joint.converted(JointUnit.Force, ::convert))
+            Units.NewtonMillimetre, Units.NewtonMetre -> updated.copy(momentUnit = unit, joint = joint.converted(JointUnit.Moment, ::convert))
+            Units.Millimetre, Units.Metre -> updated.copy(lengthUnit = unit, joint = joint.converted(JointUnit.Length, ::convert),
                 custom = custom.map { CoordinateInput(convert(it.x), convert(it.y)) })
         }
     }
