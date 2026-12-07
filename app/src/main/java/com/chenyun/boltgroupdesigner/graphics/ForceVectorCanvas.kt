@@ -52,12 +52,14 @@ fun ForceVectorCanvas(active: Field? = null, value: Double = 0.0) {
             drawLine(Divider, origin, endpoints[i], 1.dp.toPx())
             if (i == selected && value != 0.0) {
                 val sign = if (value > 0) 1f else -1f
-                val edge = origin + (endpoints[i] - origin) * (.83f * sign)
+                val edge = origin + (endpoints[i] - origin) * (.68f * sign)
                 if (active in listOf(Field.Mx, Field.My, Field.Mz)) {
-                    val radians = i * PI / 3
+                    val first = (endpoints[(i + 1) % 3] - origin) * .34f
+                    val second = (endpoints[(i + 2) % 3] - origin) * .34f
+                    val pivot = origin + (endpoints[i] - origin) * .52f
                     val path = (0..22).map { step ->
-                        val t = radians + sign * step * .23
-                        edge + Offset((cos(t) * 15.dp.toPx()).toFloat(), (sin(t) * 9.dp.toPx()).toFloat())
+                        val t = sign * step * .23
+                        pivot + first * cos(t).toFloat() + second * sin(t).toFloat()
                     }
                     path.zipWithNext().forEach { (a, b) -> drawLine(Blue, a, b, 2.dp.toPx()) }
                     arrow(path[path.lastIndex - 3], path.last(), Blue)

@@ -112,7 +112,7 @@ fun ResultScreen(vm: DesignViewModel, edit: () -> Unit) {
                         copied = false
                     })
                     Button({
-                        val clipboard = context.getSystemService(ClipboardManager::class.java)
+                        val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return@Button
                         clipboard.setPrimaryClip(ClipData.newPlainText("螺栓组计算过程",
                             report.joinToString("\n\n") { "${it.first}\n${it.second}" }))
                         copied = true
@@ -147,13 +147,13 @@ private fun Overview(result: SpatialResult, draft: DesignInput) {
         KeyValue("螺栓数量", result.bolts.size.toString())
         KeyValue("平衡校验", if (result.balanced) "六分量通过" else "失败")
         KeyValue("模型适用性", if (!result.balanced) "模型不适用" else if (result.hasCompression) "仅线性分布" else "理想化载荷分配")
-        val shear = result.peak { it.shear.magnitude }
+        val shear = result.peak { it.stress.getValue(StressKind.Shear).stress }
         val shearCheck = result.bolts.first().stress.getValue(StressKind.Shear)
         if (result.balanced && shear != null) {
             val limit = shearCheck.allowable
             KeyValue("基础剪应力校核", when {
                 limit == null -> "仅计算载荷与名义应力"
-                shear.value / result.trace.sections.shearArea <= limit -> "满足输入许用值"
+                shear.value <= limit -> "满足输入许用值"
                 else -> "不满足输入许用值"
             })
         }
