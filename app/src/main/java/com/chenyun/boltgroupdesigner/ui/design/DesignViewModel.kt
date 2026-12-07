@@ -35,6 +35,7 @@ class DesignViewModel(application: Application) : AndroidViewModel(application) 
     var busy by mutableStateOf(false)
         private set
     private var computation: Job? = null
+    private var calculationId = 0
     var failure by mutableStateOf<String?>(null)
         private set
     private val settingsStore = SettingsStore(application)
@@ -132,6 +133,7 @@ class DesignViewModel(application: Application) : AndroidViewModel(application) 
 
 
     fun cancelCalculation() {
+        calculationId++
         computation?.cancel()
         computation = null
         busy = false
@@ -161,6 +163,7 @@ class DesignViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         busy = true
+        val request = ++calculationId
         computation = viewModelScope.launch {
             try {
                 val (spatial, comprehensive) = withContext(Dispatchers.Default) {
@@ -184,7 +187,10 @@ class DesignViewModel(application: Application) : AndroidViewModel(application) 
             } catch (invalid: IllegalStateException) {
                 failure = invalid.message ?: "计算未完成"
             } finally {
-                busy = false
+                if (request == calculationId) {
+                    busy = false
+                    computation = null
+                }
             }
         }
     }

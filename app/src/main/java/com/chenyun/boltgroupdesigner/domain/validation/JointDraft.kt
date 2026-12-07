@@ -88,6 +88,7 @@ data class JointAssembly(
     val grip: Double?, val hole: Double?, val nut: Double?, val engage: Double?, val washerInner: Double?,
     val washerOuter: Double?, val washerThickness: Double?, val washers: Int?,
     val layers: List<LayerCheckInput>, val endDistance: Double? = null,
+    val end: FastenerEnd = FastenerEnd.Nut,
 )
 
 class JointInputReader(private val draft: DesignInput) {
@@ -147,7 +148,7 @@ class JointInputReader(private val draft: DesignInput) {
         field(JointField.Shank, true), field(JointField.Thread), field(JointField.Grip), field(JointField.Hole),
         field(JointField.Nut), field(JointField.Engage), field(JointField.WasherInner), field(JointField.WasherOuter),
         field(JointField.WasherThickness), field(JointField.Washers,true)?.toInt(),
-        j.layers.mapIndexed(::readLayer), field(JointField.EndDistance))
+        j.layers.mapIndexed(::readLayer), field(JointField.EndDistance), j.end)
 
     fun design(geometry: Geometry, dims: BoltDimensions, sections: SectionProperties, limits: AllowableStresses): JointDesignInput {
         val a = assembly(dims)

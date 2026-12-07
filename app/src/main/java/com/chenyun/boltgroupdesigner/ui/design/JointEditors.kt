@@ -95,8 +95,31 @@ internal fun AssemblyEditor(vm: DesignViewModel) {
     }
     edit?.let { key ->
         AlertDialog(onDismissRequest = { edit = null }, title = { Text(key.label) },
-            text = { JointInput(vm,key) },
-            confirmButton = { TextButton({ edit = null }, Modifier.heightIn(min = 48.dp)) { Text("完成") } })
+            text = {
+                if (key == JointField.BoltDiameter && !d.joint.customBolt) {
+                    Text("当前使用目录规格。修改直径需切换为用户自定义规格并提供来源。")
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        JointInput(vm,key)
+                        if (key == JointField.BoltDiameter) {
+                            JointInput(vm,JointField.Pitch)
+                            JointInput(vm,JointField.BoltSource)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (key == JointField.BoltDiameter && !d.joint.customBolt && dims != null) {
+                    TextButton({
+                        val old = vm.draft
+                        val factor = old.lengthUnit.factor
+                        val custom = old.joint.copy(customBolt = true)
+                            .with(JointField.BoltDiameter, (dims.diameter/factor).toString())
+                            .with(JointField.Pitch, (dims.pitch/factor).toString())
+                        vm.update(old.copy(joint = custom))
+                    }, Modifier.heightIn(min = 48.dp)) { Text("使用自定义规格") }
+                } else TextButton({ edit = null }, Modifier.heightIn(min = 48.dp)) { Text("完成") }
+            })
     }
 }
 
