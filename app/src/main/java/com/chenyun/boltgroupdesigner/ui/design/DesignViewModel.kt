@@ -44,6 +44,7 @@ class DesignViewModel(application: Application) : AndroidViewModel(application) 
     fun begin(value: DesignInput = DesignInput()) {
         update(value)
         step = 0
+        result = null
         failure = null
     }
 

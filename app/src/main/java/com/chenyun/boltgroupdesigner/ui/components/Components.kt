@@ -49,12 +49,20 @@ fun Heading(title: String, subtitle: String? = null) {
 
 @Composable
 fun Input(label: String, value: String, onChange: (String) -> Unit, error: String? = null,
-          modifier: Modifier = Modifier, numeric: Boolean = true) {
+          modifier: Modifier = Modifier, numeric: Boolean = true, signed: Boolean = false) {
     OutlinedTextField(
         value = value, onValueChange = { if (it.length <= 128) onChange(it) },
         label = { Text(label) }, modifier = modifier.fillMaxWidth(), singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text),
         isError = error != null,
+        trailingIcon = if (signed) {
+            {
+                TextButton(
+                    onClick = { onChange(if (value.startsWith("-")) value.drop(1) else "-" + value.trimStart('+')) },
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                ) { Text("±", style = MaterialTheme.typography.titleMedium) }
+            }
+        } else null,
         supportingText = error?.let { message -> { Text(message) } },
     )
 }

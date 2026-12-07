@@ -43,7 +43,10 @@ data class DesignInput(
         val updated = active.fold(this) { draft, field ->
             val value = draft[field].trim().takeIf { it.length <= 64 }?.toBigDecimalOrNull()
             if (value == null || value.scale() !in -320..320) draft
-            else draft.with(field, value.multiply(ratio).stripTrailingZeros().toPlainString())
+            else {
+                val converted = value.multiply(ratio).stripTrailingZeros()
+                draft.with(field, converted.toPlainString().takeIf { it.length <= 64 } ?: converted.toString())
+            }
         }
         return if (force) updated.copy(forceUnit = unit) else updated.copy(momentUnit = unit)
     }

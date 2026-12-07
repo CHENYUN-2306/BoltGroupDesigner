@@ -79,9 +79,9 @@ fun DesignScreen(vm: DesignViewModel, onResult: () -> Unit) {
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Input("X（mm）", point.x, { edit(point.copy(x = it)) }, geometry.errors["x$i"],
-                                            Modifier.weight(1f))
+                                            Modifier.weight(1f), signed = true)
                                         Input("Y（mm）", point.y, { edit(point.copy(y = it)) }, geometry.errors["y$i"],
-                                            Modifier.weight(1f))
+                                            Modifier.weight(1f), signed = true)
                                     }
                                     TextButton(onClick = { vm.update(d.copy(custom = d.custom.filterIndexed { j, _ -> i != j })) },
                                         modifier = Modifier.heightIn(min = 48.dp)) { Text("删除螺栓 ${i + 1}") }
@@ -181,5 +181,7 @@ fun DesignScreen(vm: DesignViewModel, onResult: () -> Unit) {
 
 @Composable
 private fun DesignField(vm: DesignViewModel, field: Field, errors: Map<String, String>, label: String = field.label) {
-    Input(label, vm.draft[field], { vm.update(vm.draft.with(field, it)) }, errors[field.name])
+    val signed = field in forceFields || field in momentFields ||
+        field == Field.Angle || field == Field.RefX || field == Field.RefY
+    Input(label, vm.draft[field], { vm.update(vm.draft.with(field, it)) }, errors[field.name], signed = signed)
 }
