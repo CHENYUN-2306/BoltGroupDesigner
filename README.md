@@ -1,6 +1,6 @@
 # 螺栓组设计助手（BoltGroupDesigner）
 
-V1.4.1 · Android 8.0+ · 离线计算
+V1.6.0 · Android 8.0+ · 离线计算
 
 七步向导支持六种平面布置、Fx/Fy/Fz/Mx/My/Mz、三维作用点及名义拉剪应力。普通承压型与轴向受拉选项使用同一理想化刚性板、等刚度、双向线性模型。预紧摩擦型提供单一有效摩擦面的纯平移抗滑移校核。
 
@@ -28,7 +28,7 @@ XY 为螺栓组所在平面，+Z 为拉向。使用右手坐标系，按 `Mc = M
 
 ## 产物与版本记录
 
-GitHub Actions 的 Android V1.4.1 工作流上传调试 APK 和 JUnit/Lint 报告。详见 [更新记录](CHANGELOG.md)、[计算说明](CALCULATION.md) 与 [测试报告](TEST_REPORT.md)。接触、疲劳、孔壁承压、螺纹脱扣和塑性等实际连接失效模式不在当前模型范围内。
+GitHub Actions 的 Android V1.6.0 工作流上传调试 APK 和 JUnit/Lint 报告。详见 [更新记录](CHANGELOG.md)、[计算说明](CALCULATION.md) 与 [测试报告](TEST_REPORT.md)。设计页提供受限模型的预紧及材料失效初筛，优化采用六分量分配与名义应力模型。适用边界见各校核条目。
 
 V1.3.0 加入装配剖面与预紧交互曲线。详见 [标准目录](STANDARD_DATABASE.md)、[材料目录](MATERIAL_DATABASE.md) 与 [模型限制](MODEL_LIMITATIONS.md)。
 
