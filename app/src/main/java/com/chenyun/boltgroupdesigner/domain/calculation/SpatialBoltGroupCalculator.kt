@@ -97,7 +97,7 @@ data class SpatialResult(
 }
 
 object SpatialBoltGroupCalculator {
-    const val MODEL = "刚性连接板、等刚度螺栓、弹性剪力分配和双向线性轴向支承。忽略摩擦分担、孔隙、滑移及非线性接触。预紧、连接刚度、压缩接触、分离和撬力未建模。本模型只给出载荷需求及名义应力。"
+    const val MODEL = "刚性连接板、等刚度螺栓、弹性剪力分配和双向线性轴向支承。忽略摩擦分担、孔隙、滑移及非线性接触。预紧、连接刚度、压缩接触、分离和撬力未建模。孔壁承压、螺纹脱扣、疲劳和塑性变形未校核，未分别求解螺栓与连接件刚度。本模型只给出载荷需求及名义应力。"
 
     fun calculate(
         points: List<Point>, load: SpatialLoad, sections: SectionProperties,

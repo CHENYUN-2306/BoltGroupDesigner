@@ -1,8 +1,10 @@
 package com.chenyun.boltgroupdesigner.ui.result
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import android.content.ClipData
+import android.content.ClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import com.chenyun.boltgroupdesigner.graphics.ResultMetric
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.*
@@ -16,7 +18,6 @@ import com.chenyun.boltgroupdesigner.domain.calculation.*
 import com.chenyun.boltgroupdesigner.domain.model.Units
 import com.chenyun.boltgroupdesigner.domain.validation.DesignInput
 import com.chenyun.boltgroupdesigner.domain.validation.geometry
-import com.chenyun.boltgroupdesigner.graphics.BoltLayoutCanvas
 import com.chenyun.boltgroupdesigner.graphics.SpatialDistributionCanvas
 import com.chenyun.boltgroupdesigner.ui.components.*
 import com.chenyun.boltgroupdesigner.ui.design.DesignViewModel
@@ -26,11 +27,19 @@ import com.chenyun.boltgroupdesigner.ui.design.LoadTrace
 fun ResultScreen(vm: DesignViewModel, edit: () -> Unit) {
     val result = vm.result
     val draft = vm.draft
+    var selected by rememberSaveable { mutableIntStateOf(1) }
     if (result == null) {
         Page {
             Heading("结果", draft.name)
             Panel {
-                Text("当前参数尚无计算结果。", style = MaterialTheme.typography.bodyLarge)
+                val problem = vm.failure
+                Text(when {
+                    problem != null -> problem
+                    vm.sectionInputs().errors.isNotEmpty() ||
+                        com.chenyun.boltgroupdesigner.domain.validation.spatialLoads(draft).errors.isNotEmpty() ||
+                        geometry(draft).errors.isNotEmpty() -> "输入不完整"
+                    else -> "未计算"
+                }, style = MaterialTheme.typography.bodyLarge)
                 Button(edit, Modifier.heightIn(min = 48.dp)) { Text("返回设计") }
             }
         }
@@ -38,7 +47,7 @@ fun ResultScreen(vm: DesignViewModel, edit: () -> Unit) {
     }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { Heading(draft.name) }
-        val tabs = listOf("计算概览", "受力图形", "螺栓明细", "平衡校验")
+        val tabs = listOf("计算概览", "受力图形", "螺栓明细", "计算过程")
         Row(Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             tabs.forEachIndexed { i, label ->
@@ -62,20 +71,59 @@ fun ResultScreen(vm: DesignViewModel, edit: () -> Unit) {
                     var view by rememberSaveable { mutableIntStateOf(0) }
                     Choice("图形", listOf("三维载荷分布", "平面剪力图"), view, { view = it })
                     val edge = geometry(draft).edge
-                    if (view == 0) SpatialDistributionCanvas(result, edge)
-                    else {
-                        BoltLayoutCanvas(result.bolts.map { it.shear.point }, edge, Modifier.height(270.dp),
-                            result.bolts.map { it.shear }, result.peak { it.shear.magnitude }?.numbers.orEmpty(), draft.lengthUnit)
-                        Text("箭头为单栓合成剪力。红色为并列最大剪力位置。")
+                    key(view) {
+                        SpatialDistributionCanvas(result, edge, planar = view == 1, selected = selected) {
+                            selected = it
+                            vm.resultTab = 2
+                        }
                     }
                 }
             }
-            2 -> if (!result.balanced) Page(Modifier.weight(1f)) { Panel { FailedBalance(result) } }
-            else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(result.bolts, key = { it.number }) { BoltDetail(it, draft) }
+            2 -> Page(Modifier.weight(1f)) {
+                if (!result.balanced) Panel { FailedBalance(result) }
+                else {
+                    var sort by rememberSaveable { mutableIntStateOf(0) }
+                    val metrics = ResultMetric.entries
+                    val ordered = if (sort == 0) result.bolts else result.bolts.sortedByDescending {
+                        metrics[sort - 1].value(it)?.let { value -> kotlin.math.abs(value) } ?: -1.0
+                    }
+                    val index = ordered.indexOfFirst { it.number == selected }.coerceAtLeast(0)
+                    Panel {
+                        Choice("排序", listOf("编号") + metrics.map { it.label }, sort, { sort = it })
+                        Choice("选择螺栓", ordered.map { "${it.number} 号" }, index, { selected = ordered[it].number })
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            TextButton({ selected = ordered[index - 1].number }, enabled = index > 0) { Text("上一栓") }
+                            Text("${index + 1} / ${ordered.size}", Modifier.align(Alignment.CenterVertically))
+                            TextButton({ selected = ordered[index + 1].number }, enabled = index < ordered.lastIndex) { Text("下一栓") }
+                        }
+                    }
+                    BoltDetail(ordered[index], draft)
+                }
             }
-            else -> Page(Modifier.weight(1f)) { BalanceDetails(result, draft) }
+            else -> Page(Modifier.weight(1f)) {
+                val bolt = result.bolts.firstOrNull { it.number == selected } ?: result.bolts.first()
+                val precision = LocalPrecision.current
+                val report = calculationReport(result, draft, bolt) { format(it, precision) }
+                val context = LocalContext.current
+                var copied by remember { mutableStateOf(false) }
+                Panel {
+                    Choice("查看计算过程", result.bolts.map { "${it.number} 号螺栓" }, bolt.number - 1, {
+                        selected = it + 1
+                        copied = false
+                    })
+                    Button({
+                        val clipboard = context.getSystemService(ClipboardManager::class.java)
+                        clipboard.setPrimaryClip(ClipData.newPlainText("螺栓组计算过程",
+                            report.joinToString("\n\n") { "${it.first}\n${it.second}" }))
+                        copied = true
+                    }, Modifier.heightIn(min = 48.dp)) { Text(if (copied) "已复制计算过程" else "复制为文本") }
+                }
+                report.forEach { (title, content) -> Panel {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    Text(content)
+                } }
+                BalanceDetails(result, draft)
+            }
         }
     }
 }
@@ -97,6 +145,18 @@ private fun Overview(result: SpatialResult, draft: DesignInput) {
     Panel {
         Text(result.status, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
         KeyValue("螺栓数量", result.bolts.size.toString())
+        KeyValue("平衡校验", if (result.balanced) "六分量通过" else "失败")
+        KeyValue("模型适用性", if (!result.balanced) "模型不适用" else if (result.hasCompression) "仅线性分布" else "理想化载荷分配")
+        val shear = result.peak { it.shear.magnitude }
+        val shearCheck = result.bolts.first().stress.getValue(StressKind.Shear)
+        if (result.balanced && shear != null) {
+            val limit = shearCheck.allowable
+            KeyValue("基础剪应力校核", when {
+                limit == null -> "仅计算载荷与名义应力"
+                shear.value / result.trace.sections.shearArea <= limit -> "满足输入许用值"
+                else -> "不满足输入许用值"
+            })
+        }
         if (!result.balanced) FailedBalance(result)
         else {
             if (result.hasCompression) {
@@ -109,7 +169,7 @@ private fun Overview(result: SpatialResult, draft: DesignInput) {
             PeakValue("最大剪力", result.peak { it.shear.magnitude }, draft.forceUnit)
             PeakValue("最大轴向拉向载荷", result.peak { it.axial.total }, draft.forceUnit)
             val utilization = result.peak { it.maxUtilization }
-            KeyValue("最大利用率位置", utilization?.let { "${format(it.value * 100)}% · ${boltNumbers(it)}" } ?: "—")
+            KeyValue("最大利用率位置", utilization?.let { "${number(it.value * 100)}% · ${boltNumbers(it)}" } ?: "—")
         }
     }
     if (result.balanced && !result.unloaded) Panel {
@@ -125,8 +185,8 @@ private fun Overview(result: SpatialResult, draft: DesignInput) {
     }
     Panel {
         KeyValue("形心（${draft.lengthUnit.label}）",
-            "(${format(geometry.centroid.x / draft.lengthUnit.factor)}, ${format(geometry.centroid.y / draft.lengthUnit.factor)})")
-        KeyValue("螺栓组 J", "${format(geometry.j)} mm²")
+            "(${number(geometry.centroid.x / draft.lengthUnit.factor)}, ${number(geometry.centroid.y / draft.lengthUnit.factor)})")
+        KeyValue("螺栓组 J", "${number(geometry.j)} mm²")
         KeyValue("形心处 Mz", quantity(result.trace.transformation.centroidMoment.z, draft.momentUnit))
         if (geometry.nearSingular) Text("几何矩阵接近奇异，倾覆分布对坐标与载荷扰动敏感。", color = MaterialTheme.colorScheme.error)
         Text(SpatialBoltGroupCalculator.MODEL, style = MaterialTheme.typography.bodyMedium)
@@ -151,33 +211,33 @@ private fun BalanceDetails(result: SpatialResult, draft: DesignInput) {
             }
             Text("${term.name} · $state", style = MaterialTheme.typography.titleMedium,
                 color = if (term.passed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
-            KeyValue("目标", "${format(term.expected)} ${term.unit}")
-            KeyValue("分配合计", "${format(term.distributed)} ${term.unit}")
-            KeyValue("残差", "${format(term.residual)} ${term.unit}")
-            KeyValue("允许绝对残差", "${format(term.tolerance)} ${term.unit}")
+            KeyValue("目标", "${number(term.expected)} ${term.unit}")
+            KeyValue("分配合计", "${number(term.distributed)} ${term.unit}")
+            KeyValue("残差", "${number(term.residual)} ${term.unit}")
+            KeyValue("允许绝对残差", "${number(term.tolerance)} ${term.unit}")
         }
     }
     Panel { LoadTrace(trace.transformation, draft) }
     Panel {
         Text("几何矩阵和轴向求解", style = MaterialTheme.typography.titleMedium)
-        KeyValue("Ix / Iy", "${format(g.ix)} / ${format(g.iy)} mm²")
-        KeyValue("Ixy / J", "${format(g.ixy)} / ${format(g.j)} mm²")
-        KeyValue("行列式 D", "${format(g.determinant)} (mm²)²")
-        KeyValue("主几何二次矩", "${format(g.major)} / ${format(g.minor)} mm²")
-        KeyValue("大主值对应轴方向", g.majorAxisDegrees?.let { "${format(it)}°，由 +X 逆时针" } ?: "不唯一")
+        KeyValue("Ix / Iy", "${number(g.ix)} / ${number(g.iy)} mm²")
+        KeyValue("Ixy / J", "${number(g.ixy)} / ${number(g.j)} mm²")
+        KeyValue("行列式 D", "${number(g.determinant)} (mm²)²")
+        KeyValue("主几何二次矩", "${number(g.major)} / ${number(g.minor)} mm²")
+        KeyValue("大主值对应轴方向", g.majorAxisDegrees?.let { "${number(it)}°，由 +X 逆时针" } ?: "不唯一")
         KeyValue("几何矩阵秩", g.rank.toString())
-        KeyValue("条件数", g.condition?.let(::format) ?: "奇异 · 伪逆")
-        KeyValue("Mx 分项系数 (a, b)", "(${format(trace.mxCoefficients.x)}, ${format(trace.mxCoefficients.y)}) N/mm")
-        KeyValue("My 分项系数 (a, b)", "(${format(trace.myCoefficients.x)}, ${format(trace.myCoefficients.y)}) N/mm")
+        KeyValue("条件数", g.condition?.let { number(it) } ?: "奇异 · 伪逆")
+        KeyValue("Mx 分项系数 (a, b)", "(${number(trace.mxCoefficients.x)}, ${number(trace.mxCoefficients.y)}) N/mm")
+        KeyValue("My 分项系数 (a, b)", "(${number(trace.myCoefficients.x)}, ${number(trace.myCoefficients.y)}) N/mm")
         Text("Ni = Fz/n + a·Xi + b·Yi。系数由 [Iy Ixy; Ixy Ix] 对称特征分解求得。")
         Text("Ix、Iy、Ixy、J 为螺栓中心的离散几何二次矩，单位 mm²。")
         if (g.nearSingular) Text("近似奇异，结果对几何扰动敏感。", color = MaterialTheme.colorScheme.error)
     }
     Panel {
         Text("面积与应力公式", style = MaterialTheme.typography.titleMedium)
-        KeyValue("剪切面积", "${format(trace.sections.shearArea)} mm²")
+        KeyValue("剪切面积", "${number(trace.sections.shearArea)} mm²")
         KeyValue("剪切面积依据", trace.sections.shearSource)
-        KeyValue("拉伸面积", "${format(trace.sections.tensionArea)} mm²")
+        KeyValue("拉伸面积", "${number(trace.sections.tensionArea)} mm²")
         KeyValue("拉伸面积依据", trace.sections.tensionSource)
         Text("V = V直接 + V扭矩，τ = |V|/A剪。拉向名义应力 σ = N/A拉。名义组合指标为 √(σ² + 3τ²)。")
     }
@@ -188,9 +248,10 @@ private fun BoltDetail(bolt: SpatialBolt, draft: DesignInput) {
     val shear = bolt.shear
     val unit = draft.forceUnit
     val l = draft.lengthUnit
-    fun components(x: Double, y: Double) = "(${format(x / unit.factor)}, ${format(y / unit.factor)}) ${unit.label}"
+    val precision = LocalPrecision.current
+    fun components(x: Double, y: Double) = "(${format(x / unit.factor, precision)}, ${format(y / unit.factor, precision)}) ${unit.label}"
     Panel {
-        Text("螺栓 ${bolt.number} · (${format(shear.point.x / l.factor)}, ${format(shear.point.y / l.factor)}) ${l.label}",
+        Text("螺栓 ${bolt.number} · (${number(shear.point.x / l.factor)}, ${number(shear.point.y / l.factor)}) ${l.label}",
             style = MaterialTheme.typography.titleMedium)
         KeyValue("直接剪力 (X, Y)", components(shear.direct.x, shear.direct.y))
         KeyValue("扭矩剪力 (X, Y)", components(shear.torsion.x, shear.torsion.y))
@@ -204,7 +265,7 @@ private fun BoltDetail(bolt: SpatialBolt, draft: DesignInput) {
         StressKind.entries.forEach { kind ->
             val check = bolt.stress.getValue(kind)
             val reference = if (!check.evaluable && check.stress != null) "（参考）" else ""
-            KeyValue("名义${kind.label}应力$reference", check.stress?.let { "${format(it)} MPa" } ?: "不适用")
+            KeyValue("名义${kind.label}应力$reference", check.stress?.let { "${number(it)} MPa" } ?: "不适用")
             CheckDetails(kind, check)
         }
     }
@@ -214,21 +275,22 @@ private fun BoltDetail(bolt: SpatialBolt, draft: DesignInput) {
 private fun CheckDetails(kind: StressKind, check: StressCheck) {
     val utilization = check.utilization
     val comparison = when {
-        utilization != null -> "${format(utilization * 100)}% · ${if (utilization > 1.0) "超出许用" else "未超许用"}"
+        utilization != null -> "${number(utilization * 100)}% · ${if (utilization > 1.0) "超出许用" else "未超许用"}"
         check.stress == 0.0 -> "无对应载荷"
         !check.evaluable || check.stress == null -> "不适用"
         check.allowable == null -> "未完成校核 · 缺许用值"
         else -> "超出显示范围"
     }
     KeyValue("${kind.label}利用率", comparison)
-    check.margin?.let { KeyValue("${kind.label}裕度比", format(it)) }
+    check.margin?.let { KeyValue("${kind.label}裕度比", number(it)) }
 }
 
 @Composable
 private fun PeakValue(label: String, peak: Peak?, unit: Units?) {
-    val value = peak?.let { if (unit == null) "${format(it.value)} MPa" else quantity(it.value, unit) }
+    val value = peak?.let { if (unit == null) "${number(it.value)} MPa" else quantity(it.value, unit) }
     KeyValue(label, if (peak != null) "$value · ${boltNumbers(peak)}" else "—")
 }
 
 private fun boltNumbers(peak: Peak) = "${peak.numbers.joinToString("、")} 号"
-private fun quantity(value: Double, unit: Units) = "${format(value / unit.factor)} ${unit.label}"
+@Composable
+private fun quantity(value: Double, unit: Units) = "${number(value / unit.factor)} ${unit.label}"

@@ -48,7 +48,7 @@ fun BoltNavigation(vm: DesignViewModel) {
     Scaffold(
         modifier = Modifier.imePadding(),
         bottomBar = {
-            if (route != "history") {
+            if (route !in listOf("history", "projects")) {
                 Column {
                     HorizontalDivider()
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
@@ -74,12 +74,15 @@ fun BoltNavigation(vm: DesignViewModel) {
             composable(Menu.Design.name) { DesignScreen(vm) { show(Menu.Result) } }
             composable(Menu.Result.name) { ResultScreen(vm) { show(Menu.Design) } }
             composable(Menu.Reference.name) { ReferenceScreen() }
-            composable(Menu.Settings.name) { SettingsScreen(vm) { nav.navigate("history") } }
+            composable(Menu.Settings.name) { SettingsScreen(vm, { nav.navigate("history") }, { nav.navigate("projects") }) }
             composable("history") {
                 HistoryScreen(vm, { nav.popBackStack() }, {
                     vm.begin(it)
                     show(Menu.Design)
                 })
+            }
+            composable("projects") {
+                HistoryScreen(vm, { nav.popBackStack() }, { vm.begin(it); show(Menu.Design) }, historical = false)
             }
         }
     }

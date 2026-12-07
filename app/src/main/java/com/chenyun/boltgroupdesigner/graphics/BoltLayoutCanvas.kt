@@ -19,6 +19,7 @@ import com.chenyun.boltgroupdesigner.domain.model.Units
 import com.chenyun.boltgroupdesigner.graphics.DimensionRenderer.dimension
 import com.chenyun.boltgroupdesigner.graphics.DimensionRenderer.label
 import com.chenyun.boltgroupdesigner.ui.components.format
+import com.chenyun.boltgroupdesigner.ui.components.LocalPrecision
 import com.chenyun.boltgroupdesigner.ui.theme.*
 
 @Composable
@@ -34,7 +35,8 @@ fun BoltLayoutCanvas(
     val measurer = rememberTextMeasurer(cacheSize = 96)
     val centroid = BoltGroupCalculator.centroid(points)
     val maximum = forces?.maxOfOrNull { it.magnitude } ?: 0.0
-    fun length(value: Double) = format(value / lengthUnit.factor)
+    val precision = LocalPrecision.current
+    fun length(value: Double) = format(value / lengthUnit.factor, precision)
     Canvas(modifier.fillMaxWidth().semantics {
         contentDescription = "螺栓组图，${points.size} 个螺栓，形心 X ${length(centroid.x)}，Y ${length(centroid.y)} ${lengthUnit.label}"
     }) {

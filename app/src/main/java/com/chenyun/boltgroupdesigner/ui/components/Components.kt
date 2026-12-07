@@ -15,11 +15,18 @@ import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlin.math.abs
 
-fun format(value: Double): String = when {
+val LocalPrecision = staticCompositionLocalOf { 3 }
+
+fun format(value: Double, precision: Int = 3): String = when {
     value == 0.0 -> "0"
-    abs(value) < 0.001 || abs(value) >= 1e7 -> String.format(Locale.ROOT, "%.3g", value)
-    else -> String.format(Locale.ROOT, "%.3f", value).trimEnd('0').trimEnd('.')
+    abs(value) < Math.pow(10.0, -precision.toDouble()) || abs(value) >= 1e7 ->
+        String.format(Locale.ROOT, "%.${(precision + 1).coerceAtLeast(2)}g", value)
+    precision == 0 -> String.format(Locale.ROOT, "%.0f", value)
+    else -> String.format(Locale.ROOT, "%.${precision}f", value).trimEnd('0').trimEnd('.')
 }
+
+@Composable
+fun number(value: Double) = format(value, LocalPrecision.current)
 
 @Composable
 fun Page(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {

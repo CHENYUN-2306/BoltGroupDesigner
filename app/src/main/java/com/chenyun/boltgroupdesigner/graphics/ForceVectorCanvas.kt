@@ -29,7 +29,7 @@ internal fun DrawScope.arrow(start: Offset, end: Offset, color: Color) {
 }
 
 @Composable
-fun ForceVectorCanvas(active: Field? = null) {
+fun ForceVectorCanvas(active: Field? = null, value: Double = 0.0) {
     val measurer = rememberTextMeasurer()
     Canvas(Modifier.fillMaxWidth().height(114.dp).semantics {
         contentDescription = "三维坐标示意，正力沿正轴，正力矩遵循右手定则" + (active?.let { "，高亮 ${it.name}" } ?: "")
@@ -49,8 +49,20 @@ fun ForceVectorCanvas(active: Field? = null) {
         val colors = if (selected == -1) listOf(Blue, Navy, Color(0xFFAA5800))
             else List(3) { if (it == selected) Blue else Divider }
         listOf("X · Fx / Mx", "Y · Fy / My", "Z · Fz / Mz").forEachIndexed { i, axis ->
-            if (i == selected) drawCircle(colors[i].copy(alpha = .16f), 12.dp.toPx(), endpoints[i])
-            arrow(origin, endpoints[i], colors[i])
+            drawLine(Divider, origin, endpoints[i], 1.dp.toPx())
+            if (i == selected && value != 0.0) {
+                val sign = if (value > 0) 1f else -1f
+                val edge = origin + (endpoints[i] - origin) * (.83f * sign)
+                if (active in listOf(Field.Mx, Field.My, Field.Mz)) {
+                    val radians = i * PI / 3
+                    val path = (0..22).map { step ->
+                        val t = radians + sign * step * .23
+                        edge + Offset((cos(t) * 15.dp.toPx()).toFloat(), (sin(t) * 9.dp.toPx()).toFloat())
+                    }
+                    path.zipWithNext().forEach { (a, b) -> drawLine(Blue, a, b, 2.dp.toPx()) }
+                    arrow(path[path.lastIndex - 3], path.last(), Blue)
+                } else arrow(origin, edge, Blue)
+            }
             val shift = if (i == 1) Offset(-62.dp.toPx(), -14.dp.toPx()) else Offset(4.dp.toPx(), -12.dp.toPx())
             label(measurer, axis, endpoints[i] + shift, colors[i])
         }

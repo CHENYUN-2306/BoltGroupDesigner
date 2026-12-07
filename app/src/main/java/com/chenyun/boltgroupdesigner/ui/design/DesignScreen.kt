@@ -100,9 +100,9 @@ fun DesignScreen(vm: DesignViewModel, onResult: () -> Unit) {
                         Choice("螺栓规格", MetricBolts.sizes.map { it.label }, d.bolt, { vm.update(d.copy(bolt = it)) })
                         Choice("性能等级", MetricBolts.grades, d.grade, { vm.update(d.copy(grade = it)) })
                         KeyValue("公称直径 d", "${spec.diameter} mm")
-                        KeyValue("粗牙螺距 P", "${format(spec.pitch)} mm")
-                        KeyValue("公称杆部面积 A", "${format(spec.shankArea)} mm²")
-                        KeyValue("近似螺纹拉伸应力面积 As", "${format(spec.tensileArea)} mm²")
+                        KeyValue("粗牙螺距 P", "${number(spec.pitch)} mm")
+                        KeyValue("公称杆部面积 A", "${number(spec.shankArea)} mm²")
+                        KeyValue("近似螺纹拉伸应力面积 As", "${number(spec.tensileArea)} mm²")
                         Text("As 用于表示近似螺纹拉伸应力面积。螺纹截面须填写有来源的有效剪切面积。性能等级仅作记录。",
                             style = MaterialTheme.typography.bodyMedium)
                         Choice("剪切面位置", listOf("光杆截面", "螺纹截面"), if (d.threaded) 1 else 0,
@@ -148,13 +148,13 @@ fun DesignScreen(vm: DesignViewModel, onResult: () -> Unit) {
                             }
                             KeyValue("螺栓", "${spec.label} · ${MetricBolts.grades[d.grade]}")
                             KeyValue("剪切面", if (d.threaded) "螺纹截面" else "光杆截面")
-                            KeyValue("有效剪切面积", sections?.let { "${format(it.shearArea)} mm²" } ?: "待填写")
+                            KeyValue("有效剪切面积", sections?.let { "${number(it.shearArea)} mm²" } ?: "待填写")
                             KeyValue("剪切面积依据", sections?.shearSource ?: "待填写")
-                            KeyValue("有效拉伸面积", sections?.let { "${format(it.tensionArea)} mm²" } ?: "待填写")
+                            KeyValue("有效拉伸面积", sections?.let { "${number(it.tensionArea)} mm²" } ?: "待填写")
                             KeyValue("拉伸面积依据", sections?.tensionSource ?: "待填写")
                             listOf("许用拉应力" to allowable.tension, "许用剪应力" to allowable.shear,
                                 "许用等效应力" to allowable.equivalent).forEach { (label, value) ->
-                                KeyValue(label, value?.let { "${format(it)} MPa" } ?: "未提供")
+                                KeyValue(label, value?.let { "${number(it)} MPa" } ?: "未提供")
                             }
                         }
                         transformed(geometry, load)?.let { converted -> Panel { LoadTrace(converted, d) } }

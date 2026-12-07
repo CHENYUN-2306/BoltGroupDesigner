@@ -21,3 +21,11 @@ XY 为螺栓组所在平面，+Z 为拉向。使用右手坐标系，按 `Mc = M
 ```
 
 安装包位于 `app/build/outputs/apk/debug/app-debug.apk`。连接设备或启动模拟器后可执行 `./gradlew :app:connectedDebugAndroidTest`。
+
+## 页面与本地数据
+
+首页预览、五步设计、结果四页签（概览、受力图、逐栓、计算过程）、资料四入口和我的。我的页面可以保存、重命名、删除项目并设置新项目默认单位与显示精度。草稿和历史本机保存，旧计算记录打开后重新计算。
+
+## 产物与版本记录
+
+GitHub Actions 的 Android V1.1.0 工作流上传调试 APK 和 JUnit/Lint 报告。详见 [更新记录](CHANGELOG.md)、[计算说明](CALCULATION.md) 与 [测试报告](TEST_REPORT.md)。接触、疲劳、孔壁承压、螺纹脱扣和塑性等实际连接失效模式不在当前模型范围内。

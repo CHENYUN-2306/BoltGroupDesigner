@@ -5,6 +5,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.chenyun.boltgroupdesigner.data.local.*
+import com.chenyun.boltgroupdesigner.data.repository.StoredProject
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import com.chenyun.boltgroupdesigner.data.repository.ProjectRepository
 import com.chenyun.boltgroupdesigner.data.standards.MetricBolts
 import com.chenyun.boltgroupdesigner.domain.calculation.*
@@ -23,7 +28,13 @@ class DesignViewModel(application: Application) : AndroidViewModel(application) 
         private set
     var failure by mutableStateOf<String?>(null)
         private set
-    var history by mutableStateOf(repository.history())
+    private val settingsStore = SettingsStore(application)
+    var settings by mutableStateOf(UserSettings())
+        private set
+    init { viewModelScope.launch { settingsStore.values.collect { settings = it } } }
+    var projects by mutableStateOf(repository.projects(false))
+        private set
+    var history by mutableStateOf(repository.projects(true))
         private set
     var resultTab by mutableStateOf(0)
 
@@ -42,7 +53,29 @@ class DesignViewModel(application: Application) : AndroidViewModel(application) 
         repository.saveDraft(value)
     }
 
-    fun begin(value: DesignInput = DesignInput()) {
+    fun defaultUnit(unit: Units) { viewModelScope.launch { settingsStore.setUnit(unit) } }
+    fun precision(value: Int) { viewModelScope.launch { settingsStore.setPrecision(value) } }
+
+    fun saveProject(name: String) {
+        val snapshot = draft.copy(name = name.trim())
+        val prior = projects.firstOrNull { it.draft.name == snapshot.name }
+        repository.save(prior?.copy(draft = snapshot, engine = "", applicability = "") ?: StoredProject.create(snapshot))
+        projects = repository.projects(false)
+    }
+
+    fun rename(project: StoredProject, name: String, historical: Boolean) {
+        repository.save(project.copy(draft = project.draft.copy(name = name.trim())), historical)
+        projects = repository.projects(false)
+        history = repository.projects(true)
+    }
+
+    fun delete(project: StoredProject, historical: Boolean) {
+        repository.delete(project.id, historical)
+        projects = repository.projects(false)
+        history = repository.projects(true)
+    }
+
+    fun begin(value: DesignInput = DesignInput().withUnit(settings.force).withUnit(settings.moment).withUnit(settings.length)) {
         update(value)
         step = 0
         result = null
@@ -99,8 +132,8 @@ class DesignViewModel(application: Application) : AndroidViewModel(application) 
             val calculated = SpatialBoltGroupCalculator.calculate(layout.points, requireNotNull(load.load), requireNotNull(sections), allowable)
             result = calculated
             if (calculated.balanced) {
-                repository.remember(draft)
-                history = repository.history()
+                repository.save(StoredProject.create(draft, calculated.status), history = true)
+                history = repository.projects(true)
             }
             resultTab = 0
             failure = null

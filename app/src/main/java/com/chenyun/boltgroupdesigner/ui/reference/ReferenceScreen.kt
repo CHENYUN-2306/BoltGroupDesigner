@@ -11,28 +11,40 @@ import com.chenyun.boltgroupdesigner.ui.components.*
 fun ReferenceScreen() {
     var section by rememberSaveable { mutableIntStateOf(0) }
     Page {
-        Heading("资料", "离线规格表与计算依据")
-        Choice("资料目录", listOf("公制粗牙", "计算模型", "参考标准"), section, { section = it })
+        Heading("资料", "本地规格与计算说明")
+        Choice("资料目录", listOf("螺栓规格", "性能等级", "计算公式", "适用条件"), section, { section = it })
         when (section) {
             0 -> Panel {
-                Text("公称规格 / 粗牙螺距", style = MaterialTheme.typography.titleMedium)
-                MetricBolts.sizes.forEach { KeyValue(it.label, "${format(it.pitch)} mm") }
+                Text("公制粗牙螺距 · M4–M36", style = MaterialTheme.typography.titleMedium)
+                Text("规格对照参考 ISO 261 / ISO 262。项目采用的标准版本和产品对应关系待核实。")
+                MetricBolts.sizes.forEach { KeyValue(it.label, "${number(it.pitch)} mm") }
             }
             1 -> Panel {
-                Text(SpatialBoltGroupCalculator.MODEL)
-                Text("J = Σ(Xᵢ² + Yᵢ²) · 单位 mm²")
-                Text("Vd = (Fx/n, Fy/n)")
-                Text("Vtᵢ = (−Mz·Yᵢ/J, Mz·Xᵢ/J)")
-                Text("τᵢ = |Vd + Vtᵢ| / A剪")
-                Text("Mc = M + e × F，统一换算至形心。")
-                Text("Ni = Fz/n + aXi + bYi；[Iy Ixy; Ixy Ix] · (a, b) = (−Myc, Mxc)。")
-                Text("压向结果表示支承反力需求。拉向结果可用于名义拉应力和理想化拉剪指标。")
-                Text("光杆面积 A = πd²/4。近似螺纹拉伸应力面积 As = π(d − 0.9382P)²/4。")
+                Text("常见性能等级", style = MaterialTheme.typography.titleMedium)
+                Text(MetricBolts.grades.joinToString(" · "))
+                Text("等级仅用于记录。参考 ISO 898-1 与 GB/T 3098.1，具体适用范围和条款待按项目核实。许用值由用户输入。")
+            }
+            2 -> {
+                Panel {
+                    Text("形心与空间偏心", style = MaterialTheme.typography.titleMedium)
+                    Text("C = (Σxi/n, Σyi/n)，n 为螺栓数，坐标单位 mm。Mc = M + e × F，e 为相对形心的作用点，F 以 N 输入，Mc 单位 N·mm。")
+                }
+                Panel {
+                    Text("离散几何与剪力", style = MaterialTheme.typography.titleMedium)
+                    Text("Ix = ΣYi²，Iy = ΣXi²，Ixy = ΣXiYi，J = Ix + Iy，单位 mm²。刚性板、等刚度、无摩擦分担时，Vd = (Fx/n, Fy/n)，Vt = Mzc/J · (−Yi, Xi)，单位 N。")
+                }
+                Panel {
+                    Text("轴向支承与名义应力", style = MaterialTheme.typography.titleMedium)
+                    Text("Ni = Fz/n + aXi + bYi，系数由离散几何矩阵求解，轴向需求单位 N。τ = |V|/A剪，正轴向需求的 σ = Ni/A拉，单位 MPa。理想化组合指标 √(σ² + 3τ²)。")
+                    Text("A = πd²/4，As ≈ π(d − 0.9382P)²/4，面积 mm²，公称直径 d 与螺距 P 单位 mm。")
+                    Text(SpatialBoltGroupCalculator.MODEL)
+                }
             }
             else -> Panel {
-                Text("ISO 261 · 公制螺纹总体方案")
-                Text("ISO 898-1 · 螺栓、螺钉和螺柱的机械性能")
-                Text("工程校核应使用项目适用标准核实有效剪切面积、设计许用值、最小中心距、边距及连接的其他失效模式。")
+                Text(SpatialBoltGroupCalculator.MODEL)
+                Text("标准索引（版本与项目条款待核实）", style = MaterialTheme.typography.titleMedium)
+                listOf("GB/T 3098.1", "GB/T 5782", "GB/T 5783", "GB/T 70.1", "ISO 898-1", "VDI 2230", "GB 50017").forEach { Text(it) }
+                Text("应用仅提供所述理想化模型与用户许用值比较。")
             }
         }
     }

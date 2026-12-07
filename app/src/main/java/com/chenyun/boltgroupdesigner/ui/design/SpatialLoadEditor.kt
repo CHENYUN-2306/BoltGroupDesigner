@@ -20,7 +20,7 @@ internal fun SpatialLoadEditor(vm: DesignViewModel, geometry: Geometry, input: S
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var active by remember { mutableStateOf<Field?>(null) }
     Panel {
-        ForceVectorCanvas(active)
+        ForceVectorCanvas(active, active?.let { d[it].toDoubleOrNull() } ?: 0.0)
         Text("右手坐标系 · XY 为螺栓组平面，+Z 为拉向。力矩正向按右手定则。",
             style = MaterialTheme.typography.bodyMedium)
     }
@@ -85,8 +85,9 @@ internal fun LengthUnitChoice(vm: DesignViewModel) {
         { vm.changeUnit(if (it == 0) Units.Millimetre else Units.Metre) })
 }
 
+@Composable
 internal fun vectorText(v: Vector3, unit: Units) =
-    "(${format(v.x / unit.factor)}, ${format(v.y / unit.factor)}, ${format(v.z / unit.factor)}) ${unit.label}"
+    "(${number(v.x / unit.factor)}, ${number(v.y / unit.factor)}, ${number(v.z / unit.factor)}) ${unit.label}"
 
 @Composable
 internal fun LoadTrace(load: LoadTransformation, draft: DesignInput) {
