@@ -1,8 +1,7 @@
 package com.chenyun.boltgroupdesigner.ui.navigation
 
 import androidx.activity.compose.BackHandler
-import android.app.Activity
-import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.LocalActivity
 import com.chenyun.boltgroupdesigner.ui.scene.SceneScreen
 import com.chenyun.boltgroupdesigner.ui.theme.DesignTokens
 import androidx.compose.animation.fadeIn
@@ -42,7 +41,7 @@ fun BoltNavigation(vm: DesignViewModel) {
     val route = entry?.destination?.route
     var confirmNew by rememberSaveable { mutableStateOf(false) }
     var confirmExit by rememberSaveable { mutableStateOf(false) }
-    val activity = LocalContext.current as? Activity
+    val activity = LocalActivity.current
     BackHandler(route == Menu.Home.name) { confirmExit = true }
     fun show(menu: Menu) {
         if (menu != Menu.Scene) vm.sceneFullscreen=false

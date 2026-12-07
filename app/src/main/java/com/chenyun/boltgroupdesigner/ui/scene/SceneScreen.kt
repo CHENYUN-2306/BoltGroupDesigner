@@ -45,11 +45,12 @@ fun SceneScreen(vm: DesignViewModel, onDetails: () -> Unit) {
         return
     }
     val centroid = remember(geo.points) { BoltGroupGeometry.from(geo.points).centroid }
-    val mesh by produceState<AssemblyMesh?>(null,geo.points,geo.edge,assembly) {
-        value = null
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+    var mesh by remember(geo.points,geo.edge,assembly) { mutableStateOf<AssemblyMesh?>(null) }
+    LaunchedEffect(geo.points,geo.edge,assembly) {
+        val rebuilt = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             MeshBuilder.build(geo.points,centroid,geo.edge,assembly)
         }
+        mesh = rebuilt
     }
     val viewMesh = mesh
     if (viewMesh == null) {
