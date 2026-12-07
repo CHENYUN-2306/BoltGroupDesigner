@@ -211,8 +211,8 @@ fun SceneScreen(vm: DesignViewModel, onDetails: () -> Unit) {
                     Text(viewMesh.omitted.joinToString("；"),style=MaterialTheme.typography.labelMedium)
                 } else Text("编号、中心距、边距及分度圆随视图缩放。蓝箭头为输入合力的平面投影。")
                 val kind = if (planar) "layout" else "scene"
-                PngExport(figure,"BoltGroupDesigner_V1.4.0-$kind.png",draft.name,
-                    "M${assembly.dimensions.diameter} · ${geo.points.size} 栓 · ${draft.connection.label} · V1.4.0" +
+                PngExport(figure,"BoltGroupDesigner_V1.4.1-$kind.png",draft.name,
+                    "M${assembly.dimensions.diameter} · ${geo.points.size} 栓 · ${draft.connection.label} · V1.4.1" +
                         (spatial?.input?.force?.let { f ->
                             "\nFx/Fy/Fz  ${number(f.x/draft.forceUnit.factor)} / ${number(f.y/draft.forceUnit.factor)} / ${number(f.z/draft.forceUnit.factor)} ${draft.forceUnit.label}"
                         } ?: ""),

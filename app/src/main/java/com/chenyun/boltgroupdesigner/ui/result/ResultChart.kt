@@ -93,8 +93,8 @@ internal fun ResultChart(r: SpatialResult,joint: JointResult?,d: DesignInput,sel
             }
             Text("范围 ${format(low,precision)}–${format(high,precision)} $unit · 点击柱条定位螺栓。",
                 style=MaterialTheme.typography.bodyMedium)
-            PngExport(layer,"BoltGroupDesigner_V1.4.0-chart.png",d.name,
-                "${d.layout.label} · ${r.bolts.size} 栓 · ${d.connection.label} · V1.4.0",
+            PngExport(layer,"BoltGroupDesigner_V1.4.1-chart.png",d.name,
+                "${d.layout.label} · ${r.bolts.size} 栓 · ${d.connection.label} · V1.4.1",
                 "${metric.label} · $unit · 当前第 ${page+1} 组")
         }
     }

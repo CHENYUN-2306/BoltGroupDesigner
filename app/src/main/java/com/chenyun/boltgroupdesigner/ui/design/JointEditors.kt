@@ -19,26 +19,51 @@ internal fun JointInput(vm: DesignViewModel, key: JointField, label: String? = n
     val d = vm.draft
     val type = d.joint.type(key)
     val units = d.unitText(type)
-    Input((label ?: key.label) + if (units.isEmpty()) "" else "（$units）",
-        d.joint[key], { vm.update(vm.draft.copy(joint = vm.draft.joint.with(key,it))) },
-        modifier = Modifier.testTag("joint-${key.name}"), numeric = type != JointUnit.Text)
+    val caption=(label ?: key.label)+if(units.isEmpty())"" else "（$units）"
+    val change: (String)->Unit = { vm.update(vm.draft.copy(joint=vm.draft.joint.with(key,it))) }
+    val tag="joint-${key.name}"
+    if(type==JointUnit.Count) {
+        val base=when(key) {
+            JointField.Washers -> (0..12)
+            JointField.Faces -> (1..12)
+            else -> (1..20)
+        }.map(Int::toString)
+        val old=d.joint[key]
+        val options=if(old.isNotBlank()&&old !in base)base+old else base
+        Picker(caption,listOf("未指定")+options,options.indexOf(old)+1){change(if(it==0)"" else options[it-1])}
+    } else if(type==JointUnit.Text) Input(caption,d.joint[key],change,modifier=Modifier.testTag(tag),numeric=false)
+    else CompactNumber(caption,d.joint[key],change,tag=tag)
+
 }
 
 @Composable
 internal fun AssemblyEditor(vm: DesignViewModel) {
     val d = vm.draft
     val j = d.joint
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(-1) }
     var layer by rememberSaveable { mutableIntStateOf(0) }
     var edit by remember { mutableStateOf<JointField?>(null) }
     val dims = vm.boltDimensions()
     val a = remember(d, dims) { dims?.let { JointInputReader(d).assembly(it) } }
+    var preview by rememberSaveable { mutableStateOf(false) }
+    val groups=listOf("紧固件与孔","连接板分层","板件局部校核","螺纹与剪切面")
     Panel {
-        a?.let { JointSectionCanvas(it, null, d.lengthUnit) { key -> edit = key } }
-        Text("剖面为装配与传力示意。点击尺寸可编辑；各层实际传力需单独填写。")
+        Text("连接板 ${j.layers.size} 层 · ${j.end.label}",style=MaterialTheme.typography.titleMedium)
+        groups.forEachIndexed { i,label ->
+            val subtitle=when(i){
+                0->if(j[JointField.Hole].isBlank())"孔径及装配尺寸待填写" else "孔径 ${j[JointField.Hole]} ${d.lengthUnit.label}"
+                1->"${j.layers.size} 层 · 材料与厚度"
+                2->"承压、净截面和撕裂"
+                else->"剪切面和脱扣"
+            }
+            CompactChoice(label,subtitle){tab=i}
+        }
+        if(a!=null)CompactChoice("装配剖面","查看示意及尺寸"){preview=true}
     }
-    Panel {
-        Choice("装配参数页", listOf("紧固件与孔", "连接板分层", "板件局部校核", "螺纹与剪切面"), tab, { tab = it })
+    if(preview && a!=null) ParameterDialog("装配剖面",{preview=false}) {
+        JointSectionCanvas(a,null,d.lengthUnit){key->preview=false;edit=key}
+    }
+    if(tab in groups.indices) ParameterDialog(groups[tab],{tab=-1}) {
         when (tab) {
             0 -> {
                 LengthUnitChoice(vm)
@@ -56,7 +81,7 @@ internal fun AssemblyEditor(vm: DesignViewModel) {
                     val index = layer.coerceIn(j.layers.indices)
                     val row = j.layers[index]
                     Choice("编辑层", j.layers.indices.map { "第 ${it+1} 层" }, index, { layer = it })
-                    val fields = if (tab == 1) LayerField.entries.take(5) else LayerField.entries.drop(5)
+                    val fields = if (tab == 1) LayerField.entries.take(5).drop(1) else LayerField.entries.drop(5)
                     for (key in fields) {
                         val unit = d.unitText(key.type)
                         Input(key.label + if (unit.isBlank()) "" else "（$unit）", row[key].orEmpty(), { value ->
@@ -72,13 +97,22 @@ internal fun AssemblyEditor(vm: DesignViewModel) {
                         val candidates = com.chenyun.boltgroupdesigner.data.standards.MaterialRepository.records.filter {
                             com.chenyun.boltgroupdesigner.data.standards.MaterialRole.Plate in it.roles
                         }
-                        Choice("材料库候选", listOf("选用后仍需填写状态与属性") + candidates.map { it.name },
-                            (candidates.indexOfFirst { it.name == row[LayerField.Material] } + 1),
-                            { selected -> if (selected > 0) {
-                                val layers = j.layers.toMutableList()
-                                layers[index] = row + (LayerField.Material to candidates[selected-1].name)
-                                vm.update(d.copy(joint = j.copy(layers = layers)))
-                            } })
+                        val material=row[LayerField.Material].orEmpty()
+                        val match=candidates.indexOfFirst{it.name==material}
+                        val current=if(material.isBlank())0 else if(match<0)1 else match+2
+                        var editMaterial by remember { mutableStateOf(false) }
+                        fun setMaterial(name:String) {
+                            val snapshot=vm.draft
+                            val layers=snapshot.joint.layers.toMutableList()
+                            if(index in layers.indices) {
+                                layers[index]=layers[index]+(LayerField.Material to name)
+                                vm.update(snapshot.copy(joint=snapshot.joint.copy(layers=layers)))
+                            }
+                        }
+                        Picker("板材",listOf("未指定","自定义…")+candidates.map{it.name},current) {
+                            if(it==1)editMaterial=true else setMaterial(if(it==0)"" else candidates[it-2].name)
+                        }
+                        if(editMaterial||current==1)Input("自定义板材及状态",material,::setMaterial,numeric=false)
                         TextButton({ vm.update(d.copy(joint = j.copy(layers = j.layers.filterIndexed { i,_ -> i != index }))) },
                             modifier = Modifier.heightIn(min = 48.dp)) { Text("移除第 ${index+1} 层") }
                     } else Text("单孔作用力及净截面内力需按实际传力路径输入。")
@@ -128,7 +162,9 @@ internal fun PreloadEditor(vm: DesignViewModel) {
     val d = vm.draft
     val j = d.joint
     val active = j.preloadEnabled || d.connection == Connection.Friction
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(-1) }
+    var curve by rememberSaveable { mutableStateOf(false) }
+    val groups=listOf("预紧与扭矩","螺栓刚度","连接件与接触","摩擦与疲劳")
     Panel {
         if (d.connection != Connection.Friction)
             Choice("预紧分析",listOf("未启用","启用"),if (active) 1 else 0,
@@ -138,7 +174,10 @@ internal fun PreloadEditor(vm: DesignViewModel) {
             Text("未启用时沿用空间载荷需求分配。")
             return@Panel
         }
-        Choice("参数页",listOf("预紧与扭矩","螺栓刚度","连接件与接触","摩擦与疲劳"),tab,{ tab = it })
+        groups.forEachIndexed { i,label -> CompactChoice(label,"选择或填写"){tab=i} }
+        CompactChoice("预紧响应曲线","查看计算预览"){curve=true}
+    }
+    if(active && tab in groups.indices) ParameterDialog(groups[tab],{tab=-1}) {
         when (tab) {
             0 -> {
                 Choice("预紧力输入模式",PreloadMode.entries.map { it.label },j.preloadMode.ordinal,
@@ -175,7 +214,7 @@ internal fun PreloadEditor(vm: DesignViewModel) {
             }
         }
     }
-    if (active) {
+    if (active && curve) ParameterDialog("预紧响应",{curve=false}) {
         val preview = remember(d) {
             val layout = geometry(d)
             val (section, allowables) = vm.sectionInputs()
@@ -187,6 +226,6 @@ internal fun PreloadEditor(vm: DesignViewModel) {
                 DesignCheckEngine.evaluate(JointInputReader(d).design(layout,dims,section,allowables),spatial)
             }.getOrNull()
         }
-        if (preview?.operatingContact != null) Panel { PreloadCurve(preview,d.forceUnit) }
+        if (preview?.operatingContact != null) PreloadCurve(preview,d.forceUnit) else Text("请先完成可用的单螺栓预紧输入。")
     }
 }

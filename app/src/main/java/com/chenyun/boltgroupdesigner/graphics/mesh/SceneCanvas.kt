@@ -70,6 +70,7 @@ data class SceneStyle(
     val loadMask: Int, val resultants: Boolean, val loadScale: Double,
     val forceFactor: Double, val forceUnit: String, val momentFactor: Double, val momentUnit: String,
     val useCentroid: Boolean,
+    val highlightedComponent: Int = -1, val negativeGuide: Boolean = false,
 )
 
 @Composable
@@ -190,6 +191,8 @@ fun SceneCanvas(
             label(measurer,"O",origin+Offset(3f,3f),theme.onSurface)
             listOf(Vector3(1.0,0.0,0.0),Vector3(0.0,1.0,0.0),Vector3(0.0,0.0,1.0)).forEachIndexed { i, axis ->
                 val end = screen(axis*(mesh.span*.80))
+                val highlighted = style.highlightedComponent >= 0 && style.highlightedComponent % 3 == i
+                if (highlighted) drawLine(AxisColors[i].copy(alpha=.26f),origin,end,7.dp.toPx())
                 arrow(origin,end,AxisColors[i])
                 label(measurer,"XYZ"[i].toString(),end+Offset(2f,2f),AxisColors[i])
             }
@@ -203,15 +206,15 @@ fun SceneCanvas(
             if (Part.Nut !in style.hidden && mesh.faces.any { it.part == Part.Nut })
                 label(measurer,"螺母",screen(Vector3(0.0,0.0,mesh.lowerZ-style.explosion)),theme.onSurface)
         }
-        if (style.mode == DrawMode.Loads && load != null) {
-            val point = if (style.useCentroid) Vector3.Zero else load.offset
+        if (style.mode == DrawMode.Loads && (load != null || style.highlightedComponent >= 0)) {
+            val point = if (style.useCentroid) Vector3.Zero else load?.offset ?: Vector3.Zero
             val at = screen(point)
             drawCircle(theme.primary,4.dp.toPx(),at)
             label(measurer,if (style.useCentroid) "C" else "P",at+Offset(4f,-15f),theme.primary)
             if (!style.useCentroid && point != Vector3.Zero)
                 drawLine(theme.outline,screen(Vector3.Zero),at,1.dp.toPx(),pathEffect=PathEffect.dashPathEffect(floatArrayOf(6f,4f)))
-            val f = load.input.force
-            val m = if (style.useCentroid) load.centroidMoment else load.input.moment
+            val f = load?.input?.force ?: Vector3.Zero
+            val m = if (style.useCentroid) load?.centroidMoment ?: Vector3.Zero else load?.input?.moment ?: Vector3.Zero
             val force = listOf(f.x,f.y,f.z)
             val moment = listOf(m.x,m.y,m.z)
             val fMax = force.maxOf { abs(it) }
@@ -220,23 +223,24 @@ fun SceneCanvas(
             val factor = mesh.span*.70*style.loadScale
             axes.forEachIndexed { i,v ->
                 val value = force[i]
-                if (value != 0.0 && style.loadMask and (1 shl i) != 0) {
-                    val end = screen(point+v*(factor*value/fMax))
+                if ((value != 0.0 || style.highlightedComponent == i) && style.loadMask and (1 shl i) != 0) {
+                    val length = if(value == 0.0) if(style.negativeGuide) -.75 else .75 else value/fMax
+                    val end = screen(point+v*(factor*length))
                     arrow(at,end,AxisColors[i])
-                    if (style.labels) label(measurer,"F${"xyz"[i]} ${format(value/style.forceFactor)} ${style.forceUnit}",end,AxisColors[i])
+                    if (style.labels && value != 0.0) label(measurer,"F${"xyz"[i]} ${format(value/style.forceFactor)} ${style.forceUnit}",end,AxisColors[i])
                 }
                 val torque = moment[i]
-                if (torque != 0.0 && style.loadMask and (1 shl (i+3)) != 0) {
+                if ((torque != 0.0 || style.highlightedComponent == i+3) && style.loadMask and (1 shl (i+3)) != 0) {
                     val a = axes[(i+1)%3]
                     val b = axes[(i+2)%3]
-                    val radius = factor*(.26+.36*abs(torque)/mMax)
+                    val radius = factor*(.26+if(torque == 0.0) .25 else .36*abs(torque)/mMax)
                     val arc = List(24) { k ->
-                        val angle = sign(torque)*k*.20
+                        val angle = (if(torque==0.0) if(style.negativeGuide) -1.0 else 1.0 else sign(torque))*k*.20
                         screen(point+a*(radius*cos(angle))+b*(radius*sin(angle)))
                     }
                     arc.zipWithNext().forEach { (s,t) -> drawLine(AxisColors[i],s,t,2.dp.toPx()) }
                     arrow(arc[20],arc.last(),AxisColors[i])
-                    if (style.labels) label(measurer,"M${"xyz"[i]} ${format(torque/style.momentFactor)} ${style.momentUnit}",arc.last(),AxisColors[i])
+                    if (style.labels && torque != 0.0) label(measurer,"M${"xyz"[i]} ${format(torque/style.momentFactor)} ${style.momentUnit}",arc.last(),AxisColors[i])
                 }
             }
             if (style.resultants && fMax > 0) {

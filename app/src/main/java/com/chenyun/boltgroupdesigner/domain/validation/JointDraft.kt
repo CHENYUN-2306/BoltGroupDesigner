@@ -7,6 +7,7 @@ import kotlin.math.PI
 enum class JointUnit { Length, Force, Moment, Area, Stress, Stiffness, Scalar, Text, Count }
 enum class JointField(val label: String, val type: JointUnit) {
     BoltDiameter("自定义公称直径", JointUnit.Length), Pitch("自定义螺距", JointUnit.Length),
+    AllowableMode("许用模式", JointUnit.Text), SafetyFactor("安全系数", JointUnit.Scalar),
     BoltSource("螺栓规格来源", JointUnit.Text), BoltMaterial("螺栓材料及状态", JointUnit.Text),
     NutMaterial("螺母或内螺纹材料及状态", JointUnit.Text),
     Total("螺栓公称总长度", JointUnit.Length), Shank("光杆长度", JointUnit.Length),

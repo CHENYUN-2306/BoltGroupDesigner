@@ -10,7 +10,14 @@ class DesignJourneyTest {
 
     @Test fun defaultProjectCanBeCalculated() {
         compose.onNodeWithText("开始螺栓组设计").performScrollTo().performClick()
-        repeat(6) { compose.onNodeWithText("下一步").performClick() }
+        repeat(5) { compose.onNodeWithText("下一步").performClick() }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("load-assembly").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("load-assembly").assertIsDisplayed()
+        compose.onNodeWithTag("field-Fz").assertIsDisplayed()
+        compose.onNodeWithText("力矩",substring=false).performClick()
+        compose.onNodeWithTag("field-Mz").assertIsDisplayed()
+        compose.onNodeWithText("作用力",substring=false).performClick()
+        compose.onNodeWithText("下一步").performClick()
         compose.onNodeWithText("开始计算").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("无载荷").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("无载荷").assertIsDisplayed()

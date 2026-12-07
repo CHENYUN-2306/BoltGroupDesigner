@@ -1,4 +1,4 @@
-name: Android V1.4.0
+name: Android V1.4.1
 on:
   push:
   pull_request:
@@ -35,17 +35,17 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: BoltGroupDesigner-v1.4.0-reports
+          name: BoltGroupDesigner-v1.4.1-reports
           retention-days: 30
           path: |
             app/build/reports/tests/testDebugUnitTest/
             app/build/reports/lint-results-debug.*
             app/build/test-results/testDebugUnitTest/
-      - run: cp app/build/outputs/apk/debug/app-debug.apk BoltGroupDesigner_V1.4.0.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk BoltGroupDesigner_V1.4.1.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: BoltGroupDesigner-v1.4.0
-          path: BoltGroupDesigner_V1.4.0.apk
+          name: BoltGroupDesigner-v1.4.1
+          path: BoltGroupDesigner_V1.4.1.apk
           retention-days: 30
       - name: Enable emulator hardware acceleration
         run: |
@@ -60,23 +60,23 @@ jobs:
           script: ./gradlew :app:connectedDebugAndroidTest
   release:
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'advanced 3D visualization and redesigned UI/UX')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'compact engineering input and allowable presets')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: BoltGroupDesigner-v1.4.0
+          name: BoltGroupDesigner-v1.4.1
       - name: Publish APK as a direct download
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=v1.4.0
+          tag=v1.4.1
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             tag="$tag-r$GITHUB_RUN_NUMBER"
           fi
-          gh release create "$tag" BoltGroupDesigner_V1.4.0.apk \
+          gh release create "$tag" BoltGroupDesigner_V1.4.1.apk \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title 'BoltGroupDesigner V1.4.0' \
-            --notes 'V1.4.0，versionCode 5。包含高级三维工作台、居中公式与工程导出，使用 Android 调试签名。'
+            --title 'BoltGroupDesigner V1.4.1' \
+            --notes 'V1.4.1，versionCode 6。包含材料许用应力预估、紧凑输入和三维载荷导向，使用 Android 调试签名。'

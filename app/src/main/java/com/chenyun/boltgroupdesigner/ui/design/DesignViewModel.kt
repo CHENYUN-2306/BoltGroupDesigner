@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collect
 import com.chenyun.boltgroupdesigner.data.repository.ProjectRepository
 import com.chenyun.boltgroupdesigner.data.standards.MetricBolts
+import com.chenyun.boltgroupdesigner.data.standards.BoltAllowablePreset
 import com.chenyun.boltgroupdesigner.domain.calculation.*
 import com.chenyun.boltgroupdesigner.domain.model.AllowableStresses
 import com.chenyun.boltgroupdesigner.domain.model.SectionProperties
@@ -120,6 +121,12 @@ class DesignViewModel(application: Application) : AndroidViewModel(application) 
         return JointInputReader(d).dimensions(BoltDimensions(spec.diameter.toDouble(), pitch))
     }
 
+    fun boltProof(d: DesignInput = draft): Double? {
+        val grade = MetricBolts.grades[d.grade]
+        return if (!d.joint.customBolt && d.joint.pitchIndex == 0 && d.joint[JointField.BoltMaterial] == grade)
+            BoltAllowablePreset.proof(grade,MetricBolts.sizes[d.bolt].diameter) else null
+    }
+
     fun sectionInputs(draft: DesignInput = this.draft): SectionInputs {
         val reader = InputReader(draft)
         val bolt = boltDimensions(draft)
@@ -138,7 +145,14 @@ class DesignViewModel(application: Application) : AndroidViewModel(application) 
         }
         fun allowable(field: Field) = if (draft[field].isBlank()) null
             else reader.number(field, Double.MIN_VALUE, Double.MAX_VALUE)
-        val limits = AllowableStresses(allowable(Field.Allowable), allowable(Field.AllowableTension), allowable(Field.AllowableEquivalent))
+        val limits = if (draft.joint[JointField.AllowableMode] == "proof") {
+            val proof = boltProof(draft)
+            val factor = draft.joint[JointField.SafetyFactor].toDoubleOrNull()
+            if (proof == null || factor !in BoltAllowablePreset.factors) {
+                reader.errors["allowablePreset"] = "请选择适用的碳钢等级、粗牙规格和安全系数，或切换到手动输入。"
+                AllowableStresses()
+            } else BoltAllowablePreset.estimate(proof,requireNotNull(factor))
+        } else AllowableStresses(allowable(Field.Allowable), allowable(Field.AllowableTension), allowable(Field.AllowableEquivalent))
         val customShear = draft.customArea || draft.threaded
         val shearSource = if (customShear) draft[Field.Source] else "公称杆部面积"
         val tensionSource = if (draft.tensionAreaMode == TensionAreaMode.Custom) draft[Field.TensionSource] else draft.tensionAreaMode.label
