@@ -3,6 +3,10 @@ package com.chenyun.boltgroupdesigner.ui.navigation
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import com.chenyun.boltgroupdesigner.ui.scene.SceneScreen
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.chenyun.boltgroupdesigner.ui.optimization.OptimizationScreen
+import com.chenyun.boltgroupdesigner.ui.optimization.OptimizationViewModel
+import com.chenyun.boltgroupdesigner.ui.reference.EngineeringLibraryScreen
 import com.chenyun.boltgroupdesigner.ui.theme.DesignTokens
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -30,7 +34,7 @@ import com.chenyun.boltgroupdesigner.ui.settings.*
 
 private enum class Menu(val label: String, val icon: ImageVector) {
     Home("概览", Icons.Filled.Home), Design("设计", Icons.Filled.Build),
-    Scene("三维", Icons.Filled.Info), Result("结果", Icons.Filled.List),
+    Optimization("优化", Icons.Filled.Info), Result("结果", Icons.Filled.List),
     Settings("更多", Icons.Filled.Person),
 }
 
@@ -44,7 +48,7 @@ fun BoltNavigation(vm: DesignViewModel) {
     val activity = LocalActivity.current
     BackHandler(route == Menu.Home.name) { confirmExit = true }
     fun show(menu: Menu) {
-        if (menu != Menu.Scene) vm.sceneFullscreen=false
+        vm.sceneFullscreen=false
         nav.navigate(menu.name) {
             popUpTo(nav.graph.findStartDestination().id) { saveState = true }
             launchSingleTop = true
@@ -55,7 +59,7 @@ fun BoltNavigation(vm: DesignViewModel) {
     Scaffold(
         modifier = Modifier.imePadding(),
         bottomBar = {
-            if (!vm.sceneFullscreen && route !in listOf("history", "projects", "reference")) {
+            if (!vm.sceneFullscreen && route !in listOf("history", "projects", "reference", "catalog")) {
                 Column {
                     HorizontalDivider()
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
@@ -78,12 +82,30 @@ fun BoltNavigation(vm: DesignViewModel) {
                 }, { nav.navigate("reference") }, { nav.navigate("history") }, { show(Menu.Settings) },
                     { vm.calculate { show(Menu.Result) } })
             }
-            composable(Menu.Design.name) { DesignScreen(vm) { show(Menu.Result) } }
-            composable(Menu.Result.name) { ResultScreen(vm) { show(Menu.Design) } }
-            composable(Menu.Scene.name) { SceneScreen(vm) { vm.resultTab=3; show(Menu.Result) } }
+            composable(Menu.Design.name) {
+                Column {
+                    TextButton({ nav.navigate("scene") },Modifier.heightIn(min=48.dp)){Text("三维")}
+                    Box(Modifier.weight(1f)){DesignScreen(vm) { show(Menu.Result) }}
+                }
+            }
+            composable(Menu.Result.name) {
+                Column {
+                    TextButton({ nav.navigate("scene") },Modifier.heightIn(min=48.dp)){Text("三维")}
+                    Box(Modifier.weight(1f)){ResultScreen(vm) { show(Menu.Design) }}
+                }
+            }
+            composable("scene") { SceneScreen(vm) { vm.resultTab=3; show(Menu.Result) } }
+            composable(Menu.Optimization.name) {
+                val optimizer: OptimizationViewModel = viewModel()
+                OptimizationScreen(optimizer,vm) { show(Menu.Design) }
+            }
+            composable("catalog") { EngineeringLibraryScreen { nav.popBackStack() } }
             composable("reference") {
                 Column(Modifier.fillMaxSize()) {
-                    TextButton({ nav.popBackStack() }, Modifier.heightIn(min=48.dp)) { Text("返回") }
+                    Row {
+                        TextButton({ nav.popBackStack() }, Modifier.heightIn(min=48.dp)) { Text("返回") }
+                        TextButton({ nav.navigate("catalog") }, Modifier.heightIn(min=48.dp)) { Text("工程数据库") }
+                    }
                     Box(Modifier.weight(1f)) { ReferenceScreen() }
                 }
             }

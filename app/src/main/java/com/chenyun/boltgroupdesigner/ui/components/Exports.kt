@@ -113,7 +113,7 @@ internal fun ProjectJsonExport(draft: DesignInput) {
 
 @Composable
 internal fun PdfExport(name: String, sections: List<ReportSection>) {
-    FileExport("导出计算报告 PDF","BoltGroupDesigner_V1.4.1-report.pdf","application/pdf") { out ->
+    FileExport("导出计算报告 PDF","BoltGroupDesigner_V1.6.0-report.pdf","application/pdf") { out ->
         withContext(Dispatchers.IO) { writeReport(out,name,sections) }
     }
 }
@@ -131,7 +131,7 @@ internal fun writeReport(out: OutputStream, title: String, entries: List<ReportS
         paint.textSize = 9f
         paint.color = Color.GRAY
         paint.typeface = Typeface.DEFAULT
-        canvas.drawText("BoltGroupDesigner  V1.4.1  ·  $index",38f,814f,paint)
+        canvas.drawText("BoltGroupDesigner  V1.6.0  ·  $index",38f,814f,paint)
         y = 38
     }
     fun paragraph(text: String, size: Float, centered: Boolean = false, bold: Boolean = false) {
